@@ -11,13 +11,12 @@ const crypto = require('crypto');
 const { StringDecoder } = require('string_decoder');
 const store = require('./store');
 const bridge = require('./bridge');
-const github = require('./github');
 const approvals = require('./approvals');
 const log = require('./logger');
 const { ignore } = require('./ignore');
 const connectors = require('./connectors');
 const turnguard = require('./turnguard');
-const { safeCommand } = require('./commandsafety');
+const { decide } = require('./claudepermit');
 const claudeUsage = require('./claudeusage');
 const claudeStatus = require('./claudestatus');
 const perf = require('./perfcore');
@@ -248,50 +247,7 @@ function forget(convId, ...ids) {
   epochs.set(convId, epochOf(convId) + 1);
   endSession(convId);
 }
-const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
-// Which results are outside content (WebFetch/WebSearch, connectors, reads in the user's folders) and our
-// own refusals that never are: turnguard.js, shared with tools.js and redo.js.
-const { readTarget } = turnguard;
-
-// Where a path really is: the nearest part that exists, resolved (a Windows short name such as GIT~1, a
-// link or a junction becomes what it names), plus the parts that don't exist yet.
-function realPath(p) {
-  let probe = path.resolve(p);
-  const rest = [];
-  while (!fs.existsSync(probe)) {
-    const up = path.dirname(probe);
-    if (up === probe) return path.resolve(p);
-    rest.unshift(path.basename(probe));
-    probe = up;
-  }
-  try {
-    return path.join(fs.realpathSync.native(probe), ...rest);
-  } catch {
-    return path.resolve(p);
-  }
-}
 const shortTool = (name) => String(name || '').replace(/^mcp__nexus(_more)?__/, '');
-
-// Vault paths that matter beyond the note itself (relative to the vault, as the OS compares names):
-// 'prompt' for what the system prompt reads every turn (memory.js, obsidian.startupContext), 'package'
-// for the manifests a command would run (npm scripts, .npmrc). Else ''.
-const PROMPT_NOTES = ['profile.md', 'active priorities.md'];
-const PROMPT_FOLDERS = ['memory', 'jobs'];
-const PACKAGE_FILES = ['package.json', '.npmrc'];
-function vaultGuarded(rel) {
-  const parts = String(rel || '').split(/[/\\]+/).map((p) => p.toLowerCase().replace(/[. ]+$/, ''));
-  const last = String(rel || '').split(/[/\\]+/).pop().toLowerCase().replace(/ +$/, '');
-  if (PACKAGE_FILES.includes(last)) return 'package';
-  if (parts.length === 1 && PROMPT_NOTES.includes(parts[0])) return 'prompt';
-  if (parts.length > 1 && PROMPT_FOLDERS.includes(parts[0])) return 'prompt';
-  return '';
-}
-
-function inside(root, file) {
-  if (!root || !file) return false;
-  const rel = path.relative(path.resolve(root), path.resolve(file));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
-}
 
 // Claude Code keeps long tool results for this session under ~/.claude/projects/<folder name>/ and
 // reads them back; that one folder (never other projects') is readable too.
@@ -510,152 +466,13 @@ class Session {
     }, mins * 60000);
   }
 
-  // Permission prompts from Claude Code: vault edits are fine, own-code edits need approval,
-  // shell commands outside the safe list always ask, anything else outside the allowed folders is denied.
+  // Permission prompts from Claude Code: what a call may do is claudepermit.js's; here only whether the
+  // session has a turn to do it in.
   async approve({ tool_name: tool, input = {} }) {
     // The cache warm-up (warmCache) is not the user's turn: nothing it asks for runs.
     if (this.warming) return { behavior: 'deny', message: 'This is an automatic warm-up: no tools.' };
     if (!this.turn || this.turn.settled) return { behavior: 'deny', message: 'The reply was stopped.' };
-    const turnState = this.turn?.ctx?.turn;
-    const { codeRoot, vault, repos, allowSelfModify } = this.spec;
-    if (EDIT_TOOLS.includes(tool)) {
-      const file = input.file_path || input.notebook_path || '';
-      if (vault && inside(vault, file)) {
-        // The vault's own machinery (.git: vaultgit runs git there; .obsidian: Obsidian loads its plugins
-        // from it; .trash, node_modules) is never written from a session, as the app's own vault tools
-        // refuse it. Compared where the file really is, so GIT~1 is .git and a link can't lead out.
-        const rel = path.relative(realPath(vault), realPath(file));
-        if (rel.startsWith('..') || path.isAbsolute(rel)) return { behavior: 'deny', message: 'That path leads out of the vault.' };
-        // A colon names an NTFS stream (".git::$INDEX_ALLOCATION" is .git itself); no note name has one.
-        if (rel.includes(':')) return { behavior: 'deny', message: 'A vault path can’t contain “:” (Obsidian doesn’t allow it in a note’s name either).' };
-        if (require('./files').hasReservedPart(rel, require('./obsidian').IGNORE)) return { behavior: 'deny', message: 'The vault’s .git, .obsidian, .trash and node_modules folders are not edited from here.' };
-        // After outside content, a note the prompt reads in later turns (memories, Profile, Active
-        // Priorities, Jobs) or a package manifest a command would run asks, each one: else a page's
-        // words would come back as the user's own data in a clean turn.
-        const guarded = vaultGuarded(rel);
-        if (guarded) {
-          const preview = String(input.new_string ?? input.content ?? '').slice(0, 600);
-          const r = await turnguard.guardWrite(turnState, guarded === 'prompt' ? `Write a note your assistant reads every time (${rel.split(path.sep).join('/')})` : `Write a package file (${rel.split(path.sep).join('/')})`, `${tool} ${rel.split(path.sep).join('/')}${preview ? `\n\n${preview}` : ''}`, { gate: approvals.gate });
-          if (!r.allow) return { behavior: 'deny', message: `User did not approve: ${r.reason}` };
-        }
-        return { behavior: 'allow', updatedInput: input };
-      }
-      if (repos && inside(repos, file)) return this.approveRepoEdit(tool, file, input, turnState);
-      if (inside(codeRoot, file)) {
-        if (!allowSelfModify) return { behavior: 'deny', message: 'Self-modification is disabled in Settings.' };
-        const rel = path.relative(codeRoot, file).split(path.sep).join('/');
-        // Any part, compared as the OS does (".GIT/hooks" is .git/hooks on Windows).
-        if (require('./files').hasReservedPart(rel, ['node_modules', '.git'])) return { behavior: 'deny', message: 'node_modules/ and .git/ must not be modified.' };
-        const preview = String(input.new_string ?? input.content ?? '').slice(0, 600);
-        const r = await approvals.gate(turnState, 'self_modify', `Change its own code (${rel})`, `${tool} ${rel}${preview ? `\n\n${preview}` : ''}`);
-        return r.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: `User did not approve: ${r.reason}` };
-      }
-      return { behavior: 'deny', message: 'Writing outside your code folder and your vault is not allowed.' };
-    }
-    if (tool === 'Bash') {
-      // The app's own checks and plain git views, word for word (commandsafety.js); anything else asks.
-      if (allowSelfModify && safeCommand(input.command)) return { behavior: 'allow', updatedInput: input };
-      const r = await approvals.gate(turnState, 'command', 'Run a command on your computer', String(input.command || ''));
-      return r.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: `User did not approve: ${r.reason}` };
-    }
-    if (connectors.isConnectorTool(tool)) {
-      if (!this.spec.connectors && !(connectors.toolServer(tool) in (this.spec.extensions || {}))) return { behavior: 'deny', message: 'Connectors are turned off in Settings.' };
-      // Connectors act in the user's accounts (send, post, create, delete), so they ask even in auto
-      // mode; one yes covers that connector for the rest of the turn, except that after outside content
-      // deleting or reaching other people needs a yes given after it (below). The user's level for the
-      // service (connectors.levelOf: allow reading / all but deleting / everything) is read live, so a
-      // change applies at once, even mid-turn, and taking a permission back never waits for a restart.
-      const server = connectors.toolServer(tool);
-      const s = await store.getSettings();
-      const level = connectors.levelOf(s.claudeCode, server);
-      const tainted = turnguard.guarded(turnState, s); // with the taint guard on
-      // After outside content (a calendar invitation's or a shared task's text can ask for anything),
-      // deleting or reaching other people needs a yes given after it: neither the level nor an earlier yes
-      // in the turn covers it. One dialog per service for deleting and one for reaching people, with the
-      // warning: a yes to one never covers the other.
-      const why = tainted ? connectors.taintedAsk(tool, input) : null;
-      const askKey = why ? `${server}#${why}` : server;
-      if (why ? turnState?.connectorsApprovedTainted?.has(askKey) : turnState?.connectorsApproved?.has(server)) return { behavior: 'allow', updatedInput: input };
-      if (!why && connectors.permits(level, tool)) return { behavior: 'allow', updatedInput: input };
-      if (why && connectors.permits(level, tool)) log.info('connector asked after outside content', { server, why });
-      // Parallel calls to one service (several searches at once) ask once: the others wait for that
-      // answer instead of each opening a dialog. A delete or an invitation after outside content never
-      // follows another call's yes.
-      const asking = turnState?.connectorAsking?.get(askKey);
-      if (asking) {
-        const first = await asking;
-        if (first.allow) return { behavior: 'allow', updatedInput: input };
-        return { behavior: 'deny', message: `User did not approve: ${first.reason}` };
-      }
-      const { service, action } = connectors.describeTool(tool);
-      const choices = tainted ? [] : connectors.rememberChoices(tool); // never "from now on" from a turn that read outside content
-      const question = approvals.gate(turnState, 'connector', `Use ${service}: ${action}`, JSON.stringify(input, null, 2).slice(0, 1500), { remember: choices });
-      if (turnState) (turnState.connectorAsking ||= new Map()).set(askKey, question);
-      let r;
-      try {
-        r = await question;
-      } finally {
-        turnState?.connectorAsking?.delete(askKey);
-      }
-      if (r.allow && turnState) {
-        (turnState.connectorsApproved ||= new Set()).add(server);
-        // A yes to a delete covers the service's next deletes for the rest of the turn, a yes to an
-        // invitation its next invitations; a yes to anything else covers neither (its dialog said nothing
-        // about deleting or inviting).
-        if (why) (turnState.connectorsApprovedTainted ||= new Set()).add(askKey);
-      }
-      // "Always allow…" in the dialog (the user's click or spoken "always"): only a level offered for this tool.
-      if (r.allow && choices.some((c) => c.level === r.remember)) {
-        await store.setSettings({ claudeCode: connectors.levelPatch((await store.getSettings()).claudeCode, server, r.remember) });
-        log.info('connector level set from approval', { server, level: r.remember });
-      }
-      return r.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: `User did not approve: ${r.reason}` };
-    }
-    if (tool === 'Read' || tool === 'Glob' || tool === 'Grep') {
-      // Only the folders the user allowed (workspace + added ones), the vault, its own code and repos.
-      const target = readTarget(input, this.spec.cwd);
-      // Files the user attached in this conversation (main/attachments.js): its own copies only, read as outside content.
-      const attached = /^[a-z0-9_-]+$/i.test(this.convId || '') && path.join(require('./datadir').attachmentsFolder(), this.convId);
-      if (attached && inside(attached, target)) {
-        turnguard.noteApprovedRead(turnState, tool, input);
-        return { behavior: 'allow', updatedInput: input };
-      }
-      if (!(this.spec.readRoots || []).some((r) => inside(r, target))) {
-        log.info('read outside allowed folders denied', { tool, target });
-        return { behavior: 'deny', message: `${target} is outside the folders you may use (${(this.spec.readRoots || []).join(', ')}). Only the user can allow another folder (Settings → Documents → Add folder); ask them instead of looking elsewhere.` };
-      }
-      // Only reads outside the session's own folders come here (the CLI allows those itself): marked now.
-      turnguard.noteApprovedRead(turnState, tool, input);
-      return { behavior: 'allow', updatedInput: input };
-    }
-    // Only when the session was given it (web search on): a new host after outside content asks.
-    if (tool === 'WebFetch' && (this.spec.builtins || []).includes('WebFetch')) {
-      const r = await approvals.askOutbound(turnState, input.url);
-      return r.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: `User did not approve: ${r.reason}` };
-    }
-    return { behavior: 'deny', message: `Tool ${tool} is not available here.` };
-  }
-
-  // Edits inside a cloned GitHub repo: only on a work branch, never in .git, approved like
-  // github_change_file (per the permission mode).
-  async approveRepoEdit(tool, file, input, turnState) {
-    const repo = github.repoOf(file);
-    if (!repo) return { behavior: 'deny', message: 'Edit files inside a cloned repository (owner/name folder).' };
-    // Compared where the file really is: a link or junction committed in the clone can't lead out of it.
-    const real = path.relative(realPath(github.localPath(repo)), realPath(file));
-    if (!real || real.startsWith('..') || path.isAbsolute(real)) return { behavior: 'deny', message: `That path leads out of ${repo}.` };
-    if (real.includes(':')) return { behavior: 'deny', message: 'A file path in a repository can’t contain “:”.' };
-    const rel = path.relative(github.localPath(repo), file).split(path.sep).join('/');
-    if (require('./files').hasReservedPart(rel, ['.git']) || require('./files').hasReservedPart(real, ['.git'])) return { behavior: 'deny', message: '.git must not be modified.' };
-    let branch;
-    try {
-      ({ branch } = await github.requireWorkBranch(repo));
-    } catch (err) {
-      return { behavior: 'deny', message: err.message };
-    }
-    const preview = String(input.new_string ?? input.content ?? '').slice(0, 600);
-    const r = await approvals.gate(turnState, 'repo_change', `Change files in ${repo} (branch ${branch})`, `${tool} ${rel}${preview ? `\n\n${preview}` : ''}`);
-    return r.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: `User did not approve: ${r.reason}` };
+    return decide({ tool, input }, { convId: this.convId, spec: this.spec, turn: this.turn.ctx?.turn });
   }
 
   send(content, { emit, signal, ctx }) {
