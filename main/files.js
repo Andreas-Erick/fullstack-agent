@@ -3,26 +3,36 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 
-// Where a path really is on disk: a link or junction inside the root may point anywhere (security
-// review 2026-10-29: "link/secret.txt" in the vault read a file outside it). The nearest part that
-// exists is resolved (a file about to be written doesn't exist yet). A link counts as existing even when
-// what it names doesn't (lstat): a dangling link would otherwise read as missing and a write would follow
-// it out (security audit SEC-10), so one that can't be resolved is outside.
-function realInside(base, full) {
-  if (!present(base)) return true; // a root not made yet holds no links
-  let probe = full;
+// Where a path really is on disk: the nearest part that exists, resolved (a Windows short name such as
+// GIT~1, a link or a junction becomes what it names), plus the parts that don't exist yet (a file about to
+// be written). A link counts as existing even when what it names doesn't (lstat): a dangling link would
+// otherwise read as missing and a write would follow it out (security audit SEC-10), so one that can't be
+// resolved throws.
+function realPath(p) {
+  let probe = path.resolve(p);
+  const rest = [];
   while (!present(probe)) {
     const up = path.dirname(probe);
-    if (up === probe) return true;
+    if (up === probe) return path.resolve(p);
+    rest.unshift(path.basename(probe));
     probe = up;
   }
+  return path.join(fs.realpathSync.native(probe), ...rest);
+}
+
+/** `file` relative to `root`, both where they really are on disk ('' for the root); null when it leads out. */
+function relativeReal(root, file) {
   try {
-    const relative = path.relative(fs.realpathSync.native(base), fs.realpathSync.native(probe));
-    return !relative.startsWith('..') && !path.isAbsolute(relative);
+    const relative = path.relative(realPath(root), realPath(file));
+    return relative.startsWith('..') || path.isAbsolute(relative) ? null : relative;
   } catch {
-    return false;
+    return null; // a dangling link, or a path that can't be resolved
   }
 }
+
+// A link or junction inside the root may point anywhere (security review 2026-10-29: "link/secret.txt" in
+// the vault read a file outside it). A root not made yet holds no links.
+const realInside = (base, full) => !present(base) || relativeReal(base, full) !== null;
 
 function present(p) {
   try {
@@ -43,6 +53,17 @@ function resolveInside(root, rel) {
   return full;
 }
 
+/**
+ * By name only: links are not followed. For reads and for choosing which rule applies to a path; what is
+ * written is checked with resolveInside, isInside or relativeReal.
+ */
+function inside(root, file) {
+  if (!root || !file) return false;
+  const rel = path.relative(path.resolve(root), path.resolve(file));
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+/** By name and where it really is on disk. */
 function isInside(root, full) {
   const base = path.resolve(root);
   const relative = path.relative(base, path.resolve(full));
@@ -116,4 +137,4 @@ function queryTerms(q) {
     .filter((t) => t.length > 1);
 }
 
-module.exports = { resolveInside, isInside, hasReservedPart, walk, toPosix, scoreText, queryTerms };
+module.exports = { resolveInside, isInside, inside, relativeReal, hasReservedPart, walk, toPosix, scoreText, queryTerms };

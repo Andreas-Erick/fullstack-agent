@@ -87,8 +87,8 @@ test('“Allow everything”: no questions, except deleting or inviting people a
   assert.strictEqual(connectors.taintedAsk(invite, { summary: 'Sync', attendees: [{ email: 'ann@example.org' }] }), 'people');
   assert.strictEqual(connectors.taintedAsk(invite, { summary: 'Dentist' }), null, 'an event for the user alone');
   assert.strictEqual(connectors.taintedAsk(list, { q: 'x' }), null, 'reading never asks');
-  // In approve(), the level is consulted only when the taint gives no reason to ask (test/claudeguard.test.js runs it).
-  assert.match(read('main/claudecode.js'), /const why = tainted \? connectors\.taintedAsk\(tool, input\) : null;[\s\S]{0,400}if \(!why && connectors\.permits\(level, tool\)\) return \{ behavior: 'allow', updatedInput: input \};/);
+  // In claudepermit.js, the level is consulted only when the taint gives no reason to ask (test/claudeguard.test.js runs it).
+  assert.match(read('main/claudepermit.js'), /const why = tainted \? connectors\.taintedAsk\(tool, input\) : null;[\s\S]{0,400}if \(!why && connectors\.permits\(level, tool\)\) return allow\(input\);/);
 });
 
 test('no window still promises “no questions at all”', () => {
