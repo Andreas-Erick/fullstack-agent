@@ -1,8 +1,8 @@
 // The face on the watch: Wear OS has no web view, so the desktop records the active face (built-in or
 // custom, in the persona's theme) as short looping animations, one per agent state, in a hidden
 // offscreen window (renderer/facecapture.html). The pack goes to the phone (/api/face/frames), which
-// hands it to the watch through the Wear Data Layer. Recorded only when asked and cached until the
-// face, theme or name changes; one recording at a time. The page has no network and no app state.
+// hands it to the watch through the Wear Data Layer. Recorded only when asked and cached per
+// face, theme, name and scene (the last KEEP_PACKS); one recording at a time. The page has no network and no app state.
 // Smooth on the watch: frames come from the offscreen window's own paints (steady, unlike screenshots,
 // whose time varies), are picked at even 1/FPS steps, and the loop's end fades into its start.
 const crypto = require('crypto');
@@ -23,6 +23,7 @@ const CROP = 32; // a round watch shows the middle: the margin around the face i
 const QUALITY = 72;
 const WARMUP_MS = 1200; // let the face settle into a state before recording it
 const RECORD_LIMIT_MS = 90000; // a pack takes ~25 s
+const KEEP_PACKS = 8; // ~1.6 MB each: the faces of the personas switched between
 const MAGIC = 'SRF1';
 
 let running = null; // { key, promise }
@@ -173,6 +174,21 @@ async function cached(settings) {
   return st?.isFile() ? { key, at: st.mtimeMs } : null;
 }
 
+/** Keeps a new pack beside the ones of the faces shown before it: switching back to a persona records nothing. */
+async function save(key, data) {
+  await fsp.mkdir(cacheDir(), { recursive: true });
+  await fsp.writeFile(path.join(cacheDir(), `${key}.bin`), data);
+  await prune(key).catch((error) => log.warn('old face frames not removed', { error })); // the new pack is fine
+}
+
+// The newest KEEP_PACKS by when they were recorded stay, the one just written (`key`) always.
+async function prune(key) {
+  const names = (await fsp.readdir(cacheDir())).filter((n) => n.endsWith('.bin') && n !== `${key}.bin`);
+  const packs = await Promise.all(names.map(async (n) => ({ file: path.join(cacheDir(), n), at: (await fsp.stat(path.join(cacheDir(), n))).mtimeMs })));
+  packs.sort((a, b) => b.at - a.at);
+  await Promise.all(packs.slice(KEEP_PACKS - 1).map((p) => fsp.rm(p.file, { force: true })));
+}
+
 /** The pack for the current face and theme: from the cache, or recorded now (~25 s); `at` = when it was recorded. */
 async function frames(settings) {
   const r = recipe(settings);
@@ -187,10 +203,7 @@ async function frames(settings) {
     const recorded = await record(r);
     const colors = Object.fromEntries(Object.entries(r.theme.colors || {}).filter(([k, v]) => /^\w{1,20}$/.test(k) && /^#[0-9a-f]{6}$/i.test(v)));
     const data = pack({ fps: FPS, size: SIZE, name: r.name, colors }, recorded);
-    // Only the latest face is kept.
-    await fsp.rm(cacheDir(), { recursive: true, force: true }).catch(() => {}); // nothing cached yet; the mkdir below reports a real problem
-    await fsp.mkdir(cacheDir(), { recursive: true });
-    await fsp.writeFile(file, data);
+    await save(key, data);
     log.info('face frames recorded', { face: r.face.startsWith('custom:') ? 'custom' : r.face, ms: Date.now() - started, bytes: data.length });
     return { key, data, at: Date.now() };
   })();
@@ -202,4 +215,4 @@ async function frames(settings) {
   }
 }
 
-module.exports = { frames, cached, recipe, keyOf, pack, unpack, evenly, seamless, STATES, FPS };
+module.exports = { frames, cached, save, recipe, keyOf, pack, unpack, evenly, seamless, STATES, FPS };
