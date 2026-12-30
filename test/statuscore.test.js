@@ -85,14 +85,17 @@ test('an unknown pill or state still reads as a plain problem with a fix', () =>
   assert.match(u.text, /Click to fix\.$/);
 });
 
-test('app.js and usage.js word their lights only through pillText; no raw detail reaches a tooltip', () => {
+test('statuslights.js and usage.js word their lights only through pillText; no raw detail reaches a tooltip', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer/js/app.js'), 'utf8');
   const usage = fs.readFileSync(path.join(ROOT, 'renderer/js/usage.js'), 'utf8');
-  for (const call of app.match(/setPill\([^;]*/g) || []) {
-    if (/^setPill\(id, /.test(call)) continue; // the definition
-    assert.match(call, /^setPill\('#pill\w+', '(brain|voice|calendar|notes)', /, `a light set by pill and state: ${call}`);
-    assert.doesNotMatch(call, /`|e\.message|baseUrl|FreeLLMAPI|VoiceStudio|Kokoro/, call);
-  }
+  const lights = fs.readFileSync(path.join(ROOT, 'renderer/js/statuslights.js'), 'utf8');
+  // app.js only paints the words it is given; what every probe answer (raw errors too) shows is in statuslights.test.js.
+  assert.match(app, /function paintLight\(light, \{ level, text, aria \}\) \{/);
+  assert.match(app, /paint: paintLight,/);
+  assert.strictEqual(app.match(/#pill(Llm|Voice|Cal|Kb)\b/g).length, 4, 'nothing else in app.js touches the four lights');
+  assert.strictEqual(lights.match(/\bpaint\(/g).length, 2, 'one place paints (and its description)');
+  assert.match(lights, /const words = pillText\(light, status, detail\);/);
+  assert.doesNotMatch(lights, /err\.message|e\.message|baseUrl|VoiceStudio|Kokoro/);
   assert.match(usage, /pillText\('usage'/);
   const html = fs.readFileSync(path.join(ROOT, 'renderer/index.html'), 'utf8');
   assert.match(html, /id="pillLlm" title="Assistant"><i><\/i>Assistant<\/button>/);
@@ -111,5 +114,6 @@ test('the offline voice\'s failure reason is a Health row (and nothing when it w
   const system = fs.readFileSync(path.join(ROOT, 'renderer/js/settings/system.js'), 'utf8');
   assert.match(system, /offlineVoiceHealth\(state\.offlineVoiceError\)/, 'the Health card adds it to the checks');
   const app = fs.readFileSync(path.join(ROOT, 'renderer/js/app.js'), 'utf8');
-  assert.match(app, /state\.offlineVoiceError = p\.message \|\| 'unknown error'/);
+  // Which reason that is: statuslights.test.js.
+  assert.match(app, /on\('tts-progress', \(p\) => \(state\.offlineVoiceError = lights\.offlineVoice\(p\)\)\);/);
 });

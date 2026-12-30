@@ -36,7 +36,9 @@ test('a Schedule.md that can’t be read: calendar.status says why, and the titl
   assert.strictEqual(st.connected, true, 'the tools and the view stay available');
   assert.match(st.unreadable || '', /Couldn't read Schedule\.md/);
   // The light says it in plain words (statuscore.js 'unreadable' is amber); the reason is in Health.
-  assert.match(read('renderer/js/app.js'), /setPill\('#pillCal', 'calendar', !c\.enabled \? 'off' : c\.unreadable \? 'unreadable'/);
+  // That this status turns the light amber is checked in statuslights.test.js; app.js asks calendar.status.
+  assert.match(read('renderer/js/statuslights.js'), /!c\.enabled \? 'off' : c\.unreadable \? 'unreadable'/);
+  assert.match(read('renderer/js/app.js'), /calendar: \(\) => api\.calendar\.status\(\),/);
   assert.match(read('main/diagnostics.js'), /if \(st\.unreadable\) return \{ status: 'warn', detail: st\.unreadable/);
 });
 
