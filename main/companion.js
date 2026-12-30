@@ -5,7 +5,7 @@
 //  - Pairing: the desktop shows a one-time code and a QR code (5 minutes, one use, 5 wrong tries); the
 //    QR link carries a 256-bit secret in its #fragment. The device gets a long-lived token. Only its
 //    SHA-256 is stored (<userData>/remote-devices.json); revocable per device or all at once; unused
-//    for 90 days, it expires.
+//    for 90 days, it expires. The devices and these rules are devices.js; this file is their HTTP side.
 //  - Every call needs the token. Host and Origin are checked (DNS rebinding, other web pages), no CORS.
 //  - Moving to the secure address: a paired device on the local network asks for a one-time secret
 //    (POST /api/move, 2 minutes); redeemed through the tunnel (POST /api/pair { move }), it rotates
@@ -29,6 +29,7 @@ const calendar = require('./calendar');
 const log = require('./logger');
 const faces = require('./faces');
 const facelinks = require('./facelinks');
+const deviceRegistry = require('./devices');
 const facecapture = require('./facecapture');
 const facesRegistry = require('./facesregistry');
 const synccore = require('./synccore');
@@ -110,13 +111,9 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 const MAX_BODY = 64 * 1024;
 const MAX_AUDIO_SEC = 120; // as long as the client records (renderer/remote/talk.js MAX_REC_MS)
-const PAIR_TTL_MS = 5 * 60 * 1000;
-const PAIR_TRIES = 5;
-const MOVE_TTL_MS = 2 * 60 * 1000;
 const TURNS_PER_MIN = 20;
 const STREAMS_PER_DEVICE = 3;
 const MAX_CONNECTIONS = 64;
-const DEVICE_IDLE_MS = 90 * 24 * 60 * 60 * 1000; // a device unused this long is unpaired
 const STREAMED = new Set(['chat:event', 'approval:request', 'approval:cancel', 'info:changed', 'data:changed']);
 // Settings sections that change what /api/info says (the persona's name, colors, face, effects, voice…).
 const INFO_SECTIONS = ['agent', 'appearance', 'ui', 'voice', 'calendar', 'remote', 'innerWorld', 'personas'];
@@ -126,8 +123,6 @@ let server = null;
 let current = { enabled: false, lan: false, port: 0 };
 let lastError = '';
 let access = { team: '', aud: '' }; // Cloudflare Access application in front of the tunnel (optional)
-let pairing = null; // { code, expiresAt, tries }
-const moves = new Map(); // secret hash -> { deviceId, expiresAt }: moving a device to the secure address
 const streams = new Set(); // { res, deviceId }
 const openApprovals = new Map(); // approval id -> request; only these can be answered remotely (never secret or recording prompts)
 const turnOwners = new Map(); // requestId -> deviceId
@@ -135,9 +130,6 @@ const running = synccore.runningTurns(); // turns not finished yet, so a device 
 // What changed on the computer (a note, a deck, the schedule…), told to devices as screen names, coalesced.
 const dataTopics = synccore.coalescer((topics) => publish('data:changed', { topics }));
 const rateTimes = new Map(); // `${bucket}:${deviceId}` -> [timestamps]
-
-const devicesFile = () => path.join(store.dataDir(), 'remote-devices.json');
-const hash = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 // Which devices are connected (an open event stream), told to the window when it changes: at once when a
 // device comes online, only after DROP_MS without any stream when it goes (phones reconnect after
@@ -179,33 +171,17 @@ function presenceTracker({ dropMs = DROP_MS, onChange }) {
 }
 const presence = presenceTracker({ onChange: (ev) => hooks?.notify(ev) });
 
-async function readDevices() {
-  const list = await store.readJson(devicesFile(), []);
-  return Array.isArray(list) ? list : [];
-}
+// The paired devices (devices.js). A device whose access changed loses its open streams: they were opened
+// with the old token or the old rule, and it reconnects under the new one if it still may. A removed one
+// is forgotten here too (ids null: all of them).
+const devices = deviceRegistry.create({ store, onEvent: (ev) => hooks.notify(ev), onAccessChanged });
 
-async function writeDevices(list) {
-  await store.writeJsonAtomic(devicesFile(), list);
+function onAccessChanged(ids, why) {
+  for (const st of streams) if (!ids || ids.includes(st.deviceId)) (st.res.end(), streams.delete(st));
+  if (why !== 'removed') return;
+  if (!ids) return presence.reset(), facelinks.revoke();
+  for (const id of ids) presence.forget(id), facelinks.revoke(id);
 }
-
-// Every change to the device list, one at a time, each reading the file inside its turn. Requests used
-// to write back a list they had read before a "Remove device" or "View only", so a removed device could
-// bring itself back (security review 2026-10-29). change(list) edits the list in place or returns a new
-// one; false = nothing to write.
-let devicesQueue = Promise.resolve();
-function updateDevices(change) {
-  const run = devicesQueue.then(async () => {
-    const list = await readDevices();
-    const out = await change(list);
-    if (out !== false) await writeDevices(Array.isArray(out) ? out : list);
-  });
-  devicesQueue = run.catch(() => {}); // the queue only orders the work; each caller gets its own error
-  return run;
-}
-// Removed in this run of the app: refused at once, whatever a file read a moment ago said.
-const removedIds = new Set();
-// One pending "last seen" write per device at a time (a flood of requests can't pile up writes).
-const seenPending = new Set();
 
 function init(h) {
   hooks = h;
@@ -256,21 +232,11 @@ const WARM_MS = 2 * 60 * 1000;
 let warmTimer = null;
 let warming = false;
 
-// A watch behind this device asked for the face: remember that, and when the face it got was recorded
-// (Settings → Remote access shows "watch face from 09:12").
-async function noteWatchFace(id, at) {
-  await updateDevices((list) => {
-    const d = list.find((x) => x.id === id);
-    if (!d) return false;
-    Object.assign(d, { watch: true, faceAt: at || d.faceAt || null, faceSentAt: Date.now() });
-  }).catch((err) => log.warn('remote devices not saved', { why: 'watch face', error: err }));
-}
-
 async function warmFace() {
   if (warming || !server) return;
   warming = true;
   try {
-    if (!(await readDevices()).some((d) => d.watch)) return;
+    if (!(await devices.list()).some((d) => d.watch)) return;
     const settings = await store.getSettings();
     if (await facecapture.cached(settings)) return; // recorded already: a stat, not a read of the pack
     await facecapture.frames(settings);
@@ -321,75 +287,26 @@ function urls() {
 }
 
 async function status() {
-  const devices = (await readDevices()).map(({ id, name, createdAt, lastSeen, lastVia, lastIp, readOnly, watch, faceAt, faceSentAt }) => ({
-    id, name, createdAt, lastSeen, lastVia, lastIp, readOnly: readOnly === true, connected: [...streams].some((s) => s.deviceId === id),
-    ...(watch ? { watch: true, faceAt: faceAt || null, faceSentAt: faceSentAt || null } : {}),
-  }));
-  return { enabled: current.enabled, listening: Boolean(server), lan: current.lan, port: current.port, urls: urls(), error: lastError, tunnel: tunnel.status(), access: Boolean(access.team && access.aud), devices, pairing: pairing && pairing.expiresAt > Date.now() ? { code: pairing.code, expiresAt: pairing.expiresAt } : null };
+  const list = (await devices.list()).map((d) => ({ ...d, connected: [...streams].some((s) => s.deviceId === d.id) }));
+  return { enabled: current.enabled, listening: Boolean(server), lan: current.lan, port: current.port, urls: urls(), error: lastError, tunnel: tunnel.status(), access: Boolean(access.team && access.aud), devices: list, pairing: devices.currentPairing() };
 }
 
 // Desktop only (IPC): a fresh one-time pairing code to type, and a long one-time secret for the QR
 // code. The secret travels in the link's #fragment, which browsers never send to a server or a log.
 function startPairing() {
   if (!server) throw new Error('Turn on remote access first.');
-  const secret = crypto.randomBytes(32).toString('base64url');
-  pairing = { code: String(crypto.randomInt(0, 1e6)).padStart(6, '0'), secretHash: hash(secret), expiresAt: Date.now() + PAIR_TTL_MS, tries: 0 };
-  log.info('remote pairing started');
+  const { code, secret, expiresAt } = devices.startPairing();
   // The QR code links to an address another device can reach (never 127.0.0.1).
   const links = urls().filter((u) => !/\/\/(127\.0\.0\.1|localhost)[:/]/.test(u)).map((u) => ({ url: u, link: `${u}/#pair=${secret}`, secure: u.startsWith('https:') }));
-  return { code: pairing.code, expiresAt: pairing.expiresAt, urls: urls(), links };
+  return { code, expiresAt, urls: urls(), links };
 }
 
-function cancelPairing() {
-  pairing = null;
-}
-
-async function revoke(id) {
-  removedIds.add(id);
-  let device = null;
-  await updateDevices((list) => {
-    device = list.find((d) => d.id === id) || null;
-    return list.filter((d) => d.id !== id);
-  });
-  for (const st of streams) if (st.deviceId === id) (st.res.end(), streams.delete(st));
-  presence.forget(id);
-  facelinks.revoke(id);
-  if (device) log.info('remote device revoked', { device: device.name });
-  return Boolean(device);
-}
-
+const cancelPairing = () => devices.cancelPairing();
+const revoke = (id) => devices.revoke(id);
+const revokeAll = () => devices.revokeAll();
 // View only (Settings → Remote access): the device can read (chat history, the schedule, its screens)
-// but not chat, answer approvals or use push-to-talk. Its open streams are closed so
-// it reconnects under the new rule (and stops getting approval cards).
-async function setReadOnly(id, on) {
-  let device = null;
-  await updateDevices((list) => {
-    device = list.find((d) => d.id === id) || null;
-    if (!device) return false;
-    device.readOnly = Boolean(on);
-  });
-  if (!device) return false;
-  for (const st of streams) if (st.deviceId === id) (st.res.end(), streams.delete(st));
-  log.info('remote device access changed', { device: device.name, readOnly: device.readOnly });
-  return true;
-}
-
-// "Remove all devices" (e.g. a phone was lost): every token stops working at once.
-async function revokeAll() {
-  let n = 0;
-  await updateDevices((list) => {
-    n = list.length;
-    for (const d of list) removedIds.add(d.id);
-    return [];
-  });
-  for (const st of streams) st.res.end();
-  streams.clear();
-  presence.reset();
-  pairing = null;
-  facelinks.revoke();
-  log.info('remote devices all revoked', { count: n });
-  return n;
-}
+// but not chat, answer approvals or use push-to-talk (VIEW_ONLY_BLOCKED), and gets no approval cards.
+const setReadOnly = (id, on) => devices.setReadOnly(id, on);
 
 // Called by main.js for every event sent to the window; devices only get chat and approval events, and
 // hear which of their screens to fetch again (data.changed) when an event says something changed.
@@ -535,53 +452,8 @@ function clientAddress(req, kind) {
   return { via: kind === 'tunnel' ? 'secure address' : ip === '127.0.0.1' || ip === '::1' ? 'this computer' : 'local network', ip };
 }
 
-async function authenticate(req, kind) {
-  const m = /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(req.headers.authorization || '');
-  if (!m) return null;
-  const want = Buffer.from(hash(m[1]), 'hex');
-  const list = await readDevices();
-  const device = list.find((d) => /^[0-9a-f]{64}$/.test(d.tokenHash) && crypto.timingSafeEqual(Buffer.from(d.tokenHash, 'hex'), want));
-  if (!device || removedIds.has(device.id)) return null;
-  // A device unused for months (a lost or forgotten phone) is unpaired instead of let in.
-  if (Date.now() - (device.lastSeen || device.createdAt || 0) > DEVICE_IDLE_MS) {
-    log.info('remote device expired', { device: device.name });
-    await revoke(device.id);
-    return null;
-  }
-  // lastSeen is coarse (one write per 5 minutes at most), the address is kept current. Written through
-  // the queue, on the entry as it is then (never the list read above), and only if it still exists.
-  const from = clientAddress(req, kind);
-  if ((!device.lastSeen || Date.now() - device.lastSeen > 5 * 60 * 1000 || device.lastIp !== from.ip) && !seenPending.has(device.id)) {
-    seenPending.add(device.id);
-    updateDevices((now) => {
-      const d = now.find((x) => x.id === device.id);
-      if (!d || removedIds.has(d.id)) return false;
-      if (d.lastIp && d.lastIp !== from.ip) log.info('remote device address changed', { device: d.name, via: from.via });
-      // A network this device was never seen on (a stolen token used elsewhere looks like this): tell the user.
-      const net = netOf(from.ip);
-      const known = Array.isArray(d.nets) ? d.nets : [];
-      if (net && !known.includes(net)) {
-        if (known.length) {
-          log.warn('remote device on a new network', { device: d.name, via: from.via });
-          hooks.notify({ type: 'new-network', name: d.name, via: from.via, ip: from.ip });
-        }
-        d.nets = [...known, net].slice(-20);
-      }
-      Object.assign(d, { lastSeen: Date.now(), lastVia: from.via, lastIp: from.ip });
-    })
-      .catch((err) => log.warn('remote devices not saved', { why: 'last seen', error: err }))
-      .finally(() => seenPending.delete(device.id));
-  }
-  return device;
-}
-
-/** The network an address belongs to, coarsely: IPv4 /16, IPv6 /48 (a phone's address changes within one). */
-function netOf(ip) {
-  const s = String(ip || '');
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(s)) return s.split('.').slice(0, 2).join('.');
-  if (s.includes(':')) return s.toLowerCase().split(':').slice(0, 3).join(':');
-  return '';
-}
+// The token a request carries, or ''.
+const bearer = (req) => /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(req.headers.authorization || '')?.[1] || '';
 
 function underLimit(bucket, deviceId, perMin) {
   const key = `${bucket}:${deviceId}`;
@@ -756,7 +628,7 @@ async function route(req, res) {
   if (req.method === 'GET' && p === '/api/ping') return json(res, 200, { app: 'nexus-agent', api: 1 });
   if (req.method === 'POST' && p === '/api/pair') return pair(req, res, kind);
 
-  const device = await authenticate(req, kind);
+  const device = await devices.authenticate(bearer(req), clientAddress(req, kind));
   if (!device) return fail(res, 401, 'Not paired, or this device was removed');
 
   if (device.readOnly && req.method === 'POST' && VIEW_ONLY_BLOCKED.test(p)) return fail(res, 403, 'This device is view only (Settings → Remote access on the computer)');
@@ -793,12 +665,12 @@ async function route(req, res) {
     // The watch has this pack already: answered from a stat of the cache, before the pack is read.
     const known = await facecapture.cached(settings);
     if (known && req.headers['if-none-match'] === `"${known.key}"`) {
-      noteWatchFace(device.id, known.at).catch(() => {}); // noteWatchFace logs its own failure
+      devices.noteWatchFace(device.id, known.at); // logs its own failure, never rejects
       res.writeHead(304, { ETag: `"${known.key}"`, 'Cache-Control': 'no-cache' });
       return res.end();
     }
     const { key, data, at } = await facecapture.frames(settings);
-    noteWatchFace(device.id, at).catch(() => {}); // noteWatchFace logs its own failure
+    devices.noteWatchFace(device.id, at); // logs its own failure, never rejects
     if (req.headers['if-none-match'] === `"${key}"`) {
       res.writeHead(304, { ETag: `"${key}"`, 'Cache-Control': 'no-cache' });
       return res.end();
@@ -919,68 +791,23 @@ async function dataRoute(req, res, url, device) {
 function startMove(res, device) {
   const t = tunnel.status();
   if (!t.connected || !/^https:\/\//.test(t.url)) return fail(res, 409, 'There is no secure address. Set one up on the computer (Settings → Remote access).');
-  const now = Date.now();
-  for (const [k, m] of moves) if (m.expiresAt < now || m.deviceId === device.id) moves.delete(k);
-  const secret = crypto.randomBytes(32).toString('base64url');
-  moves.set(hash(secret), { deviceId: device.id, expiresAt: now + MOVE_TTL_MS });
+  const secret = devices.startMove(device.id);
   log.info('remote move started', { device: device.name });
   return json(res, 200, { url: t.url, secret });
 }
 
-// Redeems a move secret (only through the secure address): the same device, with a new token.
-async function finishMove(res, secret) {
-  const key = /^[A-Za-z0-9_-]{43}$/.test(secret) ? hash(secret) : '';
-  const m = key && moves.get(key);
-  if (m) moves.delete(key);
-  if (!m || m.expiresAt < Date.now()) return fail(res, 403, 'This link has expired or was already used. Tap “Switch to the secure address” again.');
-  const token = crypto.randomBytes(32).toString('base64url');
-  let device = null;
-  await updateDevices((list) => {
-    device = removedIds.has(m.deviceId) ? null : list.find((d) => d.id === m.deviceId) || null;
-    if (!device) return false;
-    Object.assign(device, { tokenHash: hash(token), lastSeen: Date.now(), lastVia: 'secure address' });
-  });
-  if (!device) return fail(res, 403, 'This device was removed on the computer. Pair it again.');
-  for (const st of streams) if (st.deviceId === device.id) (st.res.end(), streams.delete(st)); // they used the old token
-  log.info('remote device moved to the secure address', { device: device.name });
-  hooks.notify({ type: 'moved', name: device.name });
-  return json(res, 200, { token, deviceId: device.id, name: device.name });
-}
+// A device's new token (devices.js pair / finishMove), or why there is none.
+const credentials = (res, r) => (r.token ? json(res, 200, { token: r.token, deviceId: r.device.id, name: r.device.name }) : fail(res, r.status, r.error));
 
 async function pair(req, res, kind) {
   const body = await readBody(req).catch((e) => e);
   if (body instanceof Error) return fail(res, body.status || 400, body.message);
   if (body.move != null) {
+    // A move secret is redeemed only through the secure address.
     if (kind !== 'tunnel') return fail(res, 403, 'Open the secure address to finish the switch');
-    return finishMove(res, bodyText(body.move));
+    return credentials(res, await devices.finishMove(bodyText(body.move)));
   }
-  if (!pairing || pairing.expiresAt < Date.now()) return fail(res, 403, 'No pairing in progress. Start pairing on the desktop.');
-  // Wrong tries count per address: anyone could otherwise cancel the user's pairing with five bad
-  // codes (review 2026-10-29). An address that got it wrong too often is refused; the pairing itself
-  // ends only after many wrong tries in all, which still keeps guessing a six-digit code hopeless.
-  const ip = clientAddress(req, kind).ip;
-  pairing.byIp ||= new Map();
-  if ((pairing.byIp.get(ip) || 0) >= PAIR_TRIES) return fail(res, 429, 'Too many wrong codes from this device. Start pairing again on the desktop.');
-  const code = bodyText(body.code).trim();
-  const secret = bodyText(body.secret);
-  // The typed code (six ASCII digits) or the QR code's secret; anything else counts as a wrong try.
-  const ok = secret
-    ? /^[A-Za-z0-9_-]{43}$/.test(secret) && crypto.timingSafeEqual(Buffer.from(hash(secret), 'hex'), Buffer.from(pairing.secretHash, 'hex'))
-    : /^\d{6}$/.test(code) && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(pairing.code));
-  if (!ok) {
-    pairing.byIp.set(ip, (pairing.byIp.get(ip) || 0) + 1);
-    if (++pairing.tries >= PAIR_TRIES * 4) pairing = null;
-    log.warn('remote pairing: wrong code');
-    return fail(res, 403, 'Wrong code');
-  }
-  pairing = null;
-  const token = crypto.randomBytes(32).toString('base64url');
-  const from = clientAddress(req, kind);
-  const device = { id: store.newId('dev'), name: (bodyText(body.name) || 'Device').replace(/[^\w .()-]/g, '').slice(0, 40) || 'Device', tokenHash: hash(token), createdAt: Date.now(), lastSeen: Date.now(), lastVia: from.via, lastIp: from.ip, nets: netOf(from.ip) ? [netOf(from.ip)] : [] };
-  await updateDevices((list) => [...list, device]);
-  log.info('remote device paired', { device: device.name });
-  hooks.notify({ type: 'paired', name: device.name, via: from.via });
-  return json(res, 200, { token, deviceId: device.id, name: device.name });
+  return credentials(res, await devices.pair({ code: bodyText(body.code).trim(), secret: bodyText(body.secret), name: bodyText(body.name), from: clientAddress(req, kind) }));
 }
 
 function openStream(req, res, device) {
