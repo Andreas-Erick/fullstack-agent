@@ -1014,3 +1014,19 @@ test('a data screenâ€™s file error is a plain 500 without the path; a codeless â
     data.note = saved;
   }
 });
+
+test('a device whose stream was cut (view only) and stays away is reported as disconnected', async (t) => {
+  await companion.revokeAll();
+  const token = await pairDevice('Gone phone');
+  const id = JSON.parse(fs.readFileSync(devicesFile, 'utf8'))[0].id;
+  const res = await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${token}` } });
+  const ended = res.text();
+  alerts.length = 0;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await companion.setReadOnly(id, true);
+  await ended;
+  t.mock.timers.tick(3 * 60 * 1000);
+  t.mock.timers.reset();
+  assert.ok(alerts.some((ev) => ev.type === 'disconnected' && ev.deviceId === id));
+  await companion.revokeAll();
+});

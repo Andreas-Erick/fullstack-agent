@@ -212,13 +212,13 @@ function create({ store, now = Date.now, onEvent, onAccessChanged }) {
 
   /** "Remove all devices" (e.g. a phone was lost): every token stops working, a pairing under way ends. */
   async function revokeAll() {
+    pairing = null; // first: a code redeemed while the list is saved would be added after it was cleared
     let n = 0;
     await update((all) => {
       n = all.length;
       for (const d of all) removed.add(d.id);
       return [];
     });
-    pairing = null;
     onAccessChanged(null, 'removed');
     log.info('remote devices all revoked', { count: n });
     return n;

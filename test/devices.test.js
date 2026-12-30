@@ -225,6 +225,16 @@ test('who hears about a change of access: one device or all, and why', async () 
   assert.deepStrictEqual(x.access, [[[id], 'view-only'], [[id], 'view-only'], [[id], 'removed'], [[id], 'removed'], [null, 'removed']]);
 });
 
+test('a code redeemed while "Remove all devices" is being saved lets nobody in', async () => {
+  const x = setup();
+  await x.join('A');
+  const p = x.devices.startPairing();
+  const removing = x.devices.revokeAll();
+  assert.match((await x.devices.pair({ code: p.code, from: HOME })).error || '', /No pairing in progress/);
+  await removing;
+  assert.deepStrictEqual(x.saved(), []);
+});
+
 test('a move rotates the token of the same device; its secret works once, for two minutes, the latest only', async () => {
   const x = setup();
   const { token, device } = await x.join('S26');

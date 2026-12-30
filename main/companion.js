@@ -177,7 +177,7 @@ const presence = presenceTracker({ onChange: (ev) => hooks?.notify(ev) });
 const devices = deviceRegistry.create({ store, onEvent: (ev) => hooks.notify(ev), onAccessChanged });
 
 function onAccessChanged(ids, why) {
-  for (const st of streams) if (!ids || ids.includes(st.deviceId)) (st.res.end(), streams.delete(st));
+  for (const st of streams) if (!ids || ids.includes(st.deviceId)) (st.res.end(), streams.delete(st), presence.closed(st.deviceId, st.name)); // its 'close' finds it gone
   if (why !== 'removed') return;
   if (!ids) return presence.reset(), facelinks.revoke();
   for (const id of ids) presence.forget(id), facelinks.revoke(id);
@@ -815,7 +815,7 @@ function openStream(req, res, device) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Content-Type-Options': 'nosniff' });
   res.write(': connected\n\n');
   if (!device.readOnly) for (const a of openApprovals.values()) res.write(sse('approval:request', approvalForDevice(a)));
-  const st = { res, deviceId: device.id, readOnly: device.readOnly === true };
+  const st = { res, deviceId: device.id, name: device.name, readOnly: device.readOnly === true };
   streams.add(st);
   presence.opened(device.id, device.name);
   const ping = setInterval(() => res.write(': ping\n\n'), 25000);
