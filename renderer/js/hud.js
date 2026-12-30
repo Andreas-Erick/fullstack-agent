@@ -30,11 +30,19 @@ function rest() {
   document.body.classList.toggle('fx-rest', !document.hasFocus() || document.hidden || document.body.dataset.agent === 'sleeping');
 }
 
+// The loops also hold still while the user waits in silence for the offline voice: they share the GPU process
+// with it, and any one of them composites the whole window at the display's rate (a first sentence took 10-30%
+// longer). The face keeps moving, and so does everything once she speaks.
+function yieldToVoice() {
+  document.body.classList.toggle('fx-yield', state.voiceAwaited && !state.playing);
+}
+
 export function initHud() {
   applyFx();
   on('settings', applyFx);
   reduceMotion.addEventListener?.('change', applyFx);
-  on('agent-state', (s) => ((document.body.dataset.agent = s), rest()));
+  on('agent-state', (s) => ((document.body.dataset.agent = s), rest(), yieldToVoice()));
+  on('voice-awaited', yieldToVoice);
   window.addEventListener('focus', rest);
   window.addEventListener('blur', rest);
   document.addEventListener('visibilitychange', rest);

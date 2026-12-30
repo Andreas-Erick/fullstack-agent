@@ -107,7 +107,7 @@ test('the card joins the HUD cascade and the resting entrance list, and has no m
   assert.match(read('renderer/js/hud.js'), /const CASCADE = '[^']*\.gs-card/);
   assert.match(read('renderer/hud.css'), /\.hud-cascade :is\([^)]*\.gs-card\)/);
   const css = read('renderer/styles.css');
-  assert.match(css, /body\.fx-rest :is\([^)]*\.gs-card[^)]*\)[^{]*\{ animation-play-state: running/);
+  assert.match(css, /body:is\(\.fx-rest, \.fx-yield\) :is\([^)]*\.gs-card[^)]*\)[^{]*\{ animation-play-state: running/);
   assert.match(css, /body\.fx-still :is\(\.gs-card/);
   for (const r of css.split('\n').filter((l) => l.startsWith('.gs-'))) assert.doesNotMatch(r, /#[0-9a-f]{3,8}\b|rgba?\(\d/i, `theme tokens only: ${r}`);
 });
