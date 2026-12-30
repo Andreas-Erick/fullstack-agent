@@ -1,4 +1,4 @@
-// The pure wording of the title-bar lights (app.js setPill, usage.js): the assistant (brain), voice,
+// The pure wording of the title-bar lights (statuslights.js, usage.js): the assistant (brain), voice,
 // calendar, notes library and Claude plan usage. A red or amber light says in one plain sentence what is
 // wrong and ends with "Click to fix." (the click opens the right settings card, app.js pillTargets). Raw
 // errors, addresses, file names and product names never show here: Settings → Health has them. The Remote

@@ -38,8 +38,7 @@ import { switchPersona } from './personas.js';
 import { practiceLanguage, languageName } from './practice.js';
 import { initPerf, perfReady } from './perf.js';
 import { launchGreeting, HANDOFF_LATE_MS } from './phrasecore.js';
-import { ownEndpoint } from './braintable.mjs';
-import { pillText } from './statuscore.js';
+import { createStatusLights, EVERY_MS } from './statuslights.js';
 
 // Safety net: an unexpected error anywhere in the UI is logged instead of disappearing (util.js).
 installErrorTrap();
@@ -203,30 +202,25 @@ async function boot() {
   start('status lights', () => {
     // Clicking a light jumps to its settings.
     for (const [id, section] of Object.entries(pillTargets)) document.getElementById(id)?.addEventListener('click', () => switchView('settings', section));
-    // The offline voice failing to load turns its light red; loading again turns it green.
-    on('tts-progress', (p) => {
-      if (p.status === 'error') state.offlineVoiceError = p.message || 'unknown error';
-      else if (p.status === 'ready') state.offlineVoiceError = '';
-      else return;
-      if (state.settings.voice.engine === 'local' && state.settings.voice.ttsEnabled) offlineVoicePill();
+    const lights = createStatusLights({
+      probes: {
+        brains: () => api.llm.brains(),
+        models: () => api.llm.models(),
+        voice: () => api.tts.ping(),
+        calendar: () => api.calendar.status(),
+        notes: () => api.obsidian.status(),
+      },
+      settings: () => state.settings,
+      paint: paintLight,
     });
-    refreshStatus();
-    on('status-refresh', refreshStatus);
-    // Settings can change mid-conversation (setup, voice commands, the agent fixing itself): refresh the status lights.
-    let lastProvider = state.settings.llm.provider;
-    on('settings', (st) => {
-      if (st.llm.provider !== lastProvider) {
-        lastProvider = st.llm.provider;
-        refreshStatus();
-      }
-    });
-    // Every 5 minutes, and on coming back to the window: at most every 5 minutes, every 15 s while a
-    // light shows a problem (signing in elsewhere shows quickly). The checks start programs and walk the vault.
-    setInterval(refreshStatus, STATUS_EVERY_MS);
-    window.addEventListener('focus', () => {
-      const troubled = ['#pillLlm', '#pillVoice', '#pillCal', '#pillKb'].some((id) => /\b(err|warn)\b/.test($(id).className));
-      if (Date.now() - lastStatusAt > (troubled ? 15000 : STATUS_EVERY_MS)) refreshStatus();
-    });
+    // Its light, and Settings → Health's row (state.offlineVoiceError).
+    on('tts-progress', (p) => (state.offlineVoiceError = lights.offlineVoice(p)));
+    lights.refresh();
+    on('status-refresh', lights.refresh);
+    // Settings can change mid-conversation (setup, voice commands, the agent fixing itself).
+    on('settings', lights.settingsChanged);
+    setInterval(lights.refresh, EVERY_MS);
+    window.addEventListener('focus', lights.focused);
   });
 
   // Check what this computer can take (once, then every 30 days), then warm up the local speech model
@@ -583,75 +577,16 @@ function exitFullscreen() {
 }
 
 // ---------------------------------------------------------- status pills
-// The words come from statuscore.js pillText: plain, "Click to fix." on a problem, never a raw error,
-// address or product name (those are in Settings → Health).
-function setPill(id, pill, status, detail) {
-  const p = $(id);
-  const { level, text, aria } = pillText(pill, status, detail);
+// Which state a light is in: statuslights.js. Its words: statuscore.js, plain, "Click to fix." on a
+// problem, never a raw error, address or product name (those are in Settings → Health).
+const lightPills = { brain: '#pillLlm', voice: '#pillVoice', calendar: '#pillCal', notes: '#pillKb' };
+function paintLight(light, { level, text, aria }) {
+  const p = $(lightPills[light]);
   p.className = `pill ${level}`;
   p.title = text;
   // The light's name and its state, for screen readers (the light itself is only a colour); the visible
   // name stays first, so a voice user can still say it.
   p.setAttribute('aria-label', aria);
-}
-
-const STATUS_EVERY_MS = 5 * 60000;
-let lastStatusAt = 0;
-// The light of the offline voice (the main voice, running in the app). state.offlineVoiceError: why it
-// failed to load ('' once it loads; voice.js tries again a minute later).
-function offlineVoicePill() {
-  // The reason is a row in Settings → Health (statuscore offlineVoiceHealth) and in the log; the light only says whether it works.
-  setPill('#pillVoice', 'voice', state.offlineVoiceError ? 'failed' : 'ready');
-}
-
-// The brain's light: b is the current brain's catalogue entry (main/brains.js entry()).
-function brainPill(s, b, routing) {
-  if (b.id === 'auto') {
-    const on_ = (routing || []).filter((p) => p.enabled && p.configured);
-    const ready = on_.filter((p) => !p.resting);
-    setPill('#pillLlm', 'brain', !ready.length ? 'unreachable' : ready.length < on_.length || ready.length === 1 ? 'partial' : 'ready');
-  } else if (b.id === 'claude-code') {
-    setPill('#pillLlm', 'brain', b.state === 'unchecked' ? 'unchecked' : b.state === 'missing' ? 'missing' : b.ready ? 'ready' : 'signedOut');
-  } else if (b.id === 'anthropic') {
-    setPill('#pillLlm', 'brain', b.ready ? 'ready' : 'noKey');
-  } else {
-    // A brain on the OpenAI path (FreeLLMAPI, or one multi-provider brain on its own, switched in the
-    // chat, whose model is in its own section): ready when its server answers.
-    api.llm
-      .models()
-      .then(() => setPill('#pillLlm', 'brain', ownEndpoint(b.id) && !b.model ? 'noModel' : 'ready'))
-      .catch(() => setPill('#pillLlm', 'brain', 'unreachable')); // the error is in Settings → Health
-  }
-}
-
-async function refreshStatus() {
-  lastStatusAt = Date.now();
-  const s = state.settings;
-  // Brain: which one answers and whether it is ready, from the catalogue (main/brains.js).
-  api.llm
-    .brains()
-    .then(({ current, routing }) => brainPill(s, current, routing))
-    .catch(() => setPill('#pillLlm', 'brain', 'error')); // the error is in Settings → Health
-  // The offline voice runs in the app, so there is no server to check: red only while it failed to load.
-  if (s.voice.engine === 'local') {
-    if (s.voice.ttsEnabled) offlineVoicePill();
-    else setPill('#pillVoice', 'voice', 'off');
-  } else if (s.voice.engine === 'cloud') {
-    const openai = s.cloudVoice?.provider === 'openai';
-    const keyed = openai ? Boolean(s.cloudVoice?.apiKey) : Boolean(s.groq?.apiKey);
-    setPill('#pillVoice', 'voice', !s.voice.ttsEnabled ? 'off' : keyed ? 'ready' : 'noKey');
-  } else api.tts
-    .ping()
-    .then((r) => setPill('#pillVoice', 'voice', !r.enabled ? 'off' : r.ok ? 'ready' : 'unreachable'))
-    .catch(() => setPill('#pillVoice', 'voice', 'unreachable')); // the address and error are in Settings → Health
-  api.calendar
-    .status()
-    .then((c) => setPill('#pillCal', 'calendar', !c.enabled ? 'off' : c.unreadable ? 'unreadable' : !c.connected ? 'needsNotes' : c.problems ? 'problems' : 'ready'))
-    .catch(() => setPill('#pillCal', 'calendar', 'error')); // why is in Settings → Health
-  api.obsidian
-    .status()
-    .then((o) => setPill('#pillKb', 'notes', !o.enabled ? 'off' : o.ok ? 'ready' : 'missing', { count: o.count }))
-    .catch(() => setPill('#pillKb', 'notes', 'error')); // why is in Settings → Health
 }
 
 // Clicking a light jumps to its settings (wired in boot's status lights).
