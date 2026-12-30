@@ -84,7 +84,6 @@ let win = null;
 const redo = require('./redo');
 // Chat turns (main/turns.js): the window and paired devices hear them through send; setup only through toWindow.
 const turns = require('./turns').create({ send, toWindow });
-const { tagFor } = require('./turns');
 // What the window and paired devices see of a message or chat event (main/projections.js).
 const projections = require('./projections');
 
@@ -251,51 +250,7 @@ function toWindow(channel, payload) {
 // result, and Windows shows a notification while the app is in the background.
 function startRoutines() {
   routines.start({
-    run: ({ routine, text, limitMs, signal, onTurn }) =>
-      new Promise((resolve) => {
-        const requestId = `rt${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-        // The log tag its turn runs under (turns.js tags): a delete or pause from this turn's own tools
-        // doesn't stop it (routines.js stopRun).
-        onTurn?.(tagFor(requestId));
-        let conversationId = ''; // once turns.start has it (a first run makes one): a stopped run keeps it
-        // A run that takes too long (a hung tool, an approval nobody answers…) is stopped.
-        const timer = setTimeout(() => {
-          turns.abort(requestId);
-          done({ ok: false, error: `Stopped after ${Math.round(limitMs / 60000)} minutes.` });
-        }, limitMs);
-        let settled = false;
-        let stopRequested = false;
-        const done = (r) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          signal?.removeEventListener('abort', stop);
-          resolve(r);
-        };
-        // Stopped from outside (the chat reply that ran it, a delete, a switch-off): the turn is aborted, also
-        // when it was still being set up (turns.start registers the request after a few awaits).
-        const stop = () => {
-          stopRequested = true;
-          turns.abort(requestId);
-          done({ ok: false, error: 'Stopped', stopped: true, ...(conversationId ? { conversationId } : {}) });
-        };
-        if (signal?.aborted) return stop();
-        signal?.addEventListener('abort', stop, { once: true });
-        // The user's own chat (routinecore.takenOver) isn't the routine's any more: a new conversation.
-        const startIn = async () => {
-          const conv = routine.conversationId ? await store.getConversation(routine.conversationId).catch(() => null) : null; // a conversation that is gone or unreadable counts as not taken over
-          if (!conv || !require('./routinecore').takenOver(conv, routine.id)) return routine.conversationId;
-          log.info('routine gets its own conversation', { routine: routine.name, was: routine.conversationId });
-          return '';
-        };
-        startIn()
-          .then((id) => (stopRequested ? null : turns.start({ conversationId: id, text, requestId, display: `⏰ ${routine.name}`, routine: routine.id, onFinish: done })))
-          .then((started) => {
-            conversationId = started?.conversationId || '';
-            if (stopRequested) turns.abort(requestId);
-          })
-          .catch((err) => done({ ok: false, error: err.message }));
-      }),
+    run: ({ routine, conversationId, text, limitMs, signal, onTurn }) => turns.run({ conversationId, text, display: `⏰ ${routine.name}`, routine: routine.id, limitMs, signal, onTag: onTurn }),
     notify: (ev) => {
       toWindow('routine:event', ev);
       if (ev.type !== 'open') companion.dataChanged(['skills', 'conversations']); // the phone's routines list (last run) and the run's conversation
@@ -311,15 +266,7 @@ function startRoutines() {
 // conversation (it fetches with the connector and saves with tasks_save); the calendar hears about changes.
 function startTasks() {
   require('./tasks').init({
-    run: (text, conversationId) =>
-      new Promise((resolve) => {
-        const requestId = `tk${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-        const timer = setTimeout(() => {
-          turns.abort(requestId);
-          resolve({ ok: false, error: 'Stopped after 5 minutes.' });
-        }, 5 * 60000);
-        turns.start({ conversationId: conversationId || undefined, text, requestId, display: store.TASKS_SYNC_DISPLAY, auto: 'tasks', onFinish: (r) => (clearTimeout(timer), resolve(r)) }).catch((err) => (clearTimeout(timer), resolve({ ok: false, error: err.message })));
-      }),
+    run: (text, conversationId) => turns.run({ conversationId, text, display: store.TASKS_SYNC_DISPLAY, auto: 'tasks', limitMs: 5 * 60000 }),
     changed: () => toWindow('tasks:changed', {}),
   });
 }

@@ -157,8 +157,9 @@ const helpers = require('./helpers');
 // A fresh load is a restarted app; each test gets its own folder.
 function fresh(prefix, { log = helpers.quietLog } = {}) {
   const dir = helpers.tmpDir(prefix);
-  helpers.stub({ './store': helpers.fileStore(dir), './logger': log });
-  return { dir, file: path.join(dir, 'routines.json'), load: () => helpers.load('main/routines.js') };
+  const convs = new Map(); // the conversations the store has, by id
+  helpers.stub({ './store': helpers.fileStore(dir, { getConversation: async (id) => convs.get(id) || null }), './logger': log });
+  return { dir, convs, file: path.join(dir, 'routines.json'), load: () => helpers.load('main/routines.js') };
 }
 const readFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 // deps.run that reports when it started and settles only when its signal aborts (as main.js stops a turn,
@@ -649,13 +650,34 @@ test('a routine that deletes or pauses itself in its own run finishes that run a
   assert.ok(!notes.some((n) => n.type === 'finished'));
 });
 
-// The run's own turn is told apart by its log tag: main.js hands routines.js the tag turns.js gives it
-// (turns.tagFor; that the turn runs under it is shown in test/turns.test.js).
-test('main.js tells a routine run the log tag its turn runs under', () => {
+// The run's own turn is told apart by its log tag: turns.run reports the one the turn runs under before it
+// starts (shown in test/turns.test.js); main.js only passes routines.js's onTurn on.
+test('main.js runs a routine through turns.run and passes the stop signal, the limit and the tag on', () => {
   const src = fs.readFileSync(path.join(helpers.ROOT, 'main', 'main.js'), 'utf8');
-  const turns = fs.readFileSync(path.join(helpers.ROOT, 'main', 'turns.js'), 'utf8');
-  assert.match(turns, /const tags = \{ turn: tagFor\(requestId\),/, 'turns.js tags its turn');
-  assert.ok(src.includes('onTurn?.(tagFor(requestId));'), 'startRoutines reports the same tag');
+  assert.match(src, /run: \(\{ routine, conversationId, text, limitMs, signal, onTurn \}\) => turns\.run\(\{ conversationId, text, display: `⏰ \$\{routine\.name\}`, routine: routine\.id, limitMs, signal, onTag: onTurn \}\)/);
+});
+
+// routinecore.takenOver decides; this is what the run is given.
+test('a run goes into the routine’s own conversation, or a new one once the user took it over', async () => {
+  const logged = [];
+  const f = fresh('nexus-routine-conv-', { log: { ...helpers.quietLog, info: (e, d) => logged.push([e, d]) } });
+  const routines = f.load();
+  const given = [];
+  routines.start({ run: async ({ conversationId }) => (given.push(conversationId), { ok: true, text: 'Done.', conversationId: conversationId || 'c-new' }), notify() {} });
+  const r = await routines.save(daily('Briefing'));
+  const run = { role: 'user', routine: r.id, content: '⏰' };
+  await routines.runNow(r.id);
+  f.convs.set('c-new', { id: 'c-new', messages: [run] });
+  await routines.runNow(r.id);
+  assert.deepStrictEqual(given, ['', 'c-new'], 'the first run makes one, the next goes on in it');
+  assert.ok(!logged.some(([e]) => e === 'routine gets its own conversation'));
+  f.convs.set('c-new', { id: 'c-new', messages: [run, ...Array(12).fill({ role: 'user', content: 'hi' })] });
+  await routines.runNow(r.id);
+  assert.strictEqual(given.at(-1), '', 'the user’s chat is left alone');
+  assert.deepStrictEqual(logged.find(([e]) => e === 'routine gets its own conversation')[1], { routine: 'Briefing', was: 'c-new' });
+  f.convs.clear();
+  await routines.runNow(r.id);
+  assert.strictEqual(given.at(-1), 'c-new', 'a conversation that is gone counts as not taken over');
 });
 
 // A hand-written record without a creation time threw in tick() every minute ('routine check failed'),

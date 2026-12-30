@@ -14,8 +14,8 @@ const file = () => path.join(store.dataDir(), 'routines.json');
 let timer = null;
 let busy = false;
 let running = null; // { id, controller, turn }: the run going on now (one at a time); turn: its turn's log tag
-// { run({ routine, text, limitMs, signal, onTurn }) → Promise<{ ok, text, conversationId, error, stopped }>, notify(event) };
-// run calls onTurn(tag) with the log tag its turn runs under (turns.tagFor, main/turns.js: { turn }).
+// { run({ routine, conversationId, text, limitMs, signal, onTurn }) → Promise<{ ok, text, conversationId, error, stopped }>,
+// notify(event) }; run (turns.run, main/turns.js) calls onTurn(tag) with the log tag its turn runs under.
 let deps = null;
 
 // One change of routines.json at a time (save, remove, update): a run's status written while the
@@ -129,6 +129,16 @@ async function setEnabled(id, enabled) {
   return withNext(r);
 }
 
+// The conversation a run goes into: the routine's own ('' = a new one). One the user took over with a chat of
+// their own (routinecore.takenOver) isn't the routine's any more.
+async function conversationFor(routine) {
+  const id = routine.conversationId || '';
+  const conv = id ? await store.getConversation(id).catch(() => null) : null; // a conversation that is gone or unreadable counts as not taken over
+  if (!conv || !core.takenOver(conv, routine.id)) return id;
+  log.info('routine gets its own conversation', { routine: routine.name, was: id });
+  return '';
+}
+
 /**
  * Runs one routine now (scheduled or on request). signal: the chat reply that ran it (routine_run);
  * when it stops, the run stops too.
@@ -156,7 +166,7 @@ async function runNow(id, { reason = 'request', signal = null } = {}) {
     // routine still runs when asked to (▶ Run), unless it was switched off after the asking.
     if (!marked || (marked.enabled === false && (reason !== 'request' || routine.enabled !== false))) controller.abort();
     if (!controller.signal.aborted) deps.notify({ type: 'started', id, name: routine.name });
-    const res = controller.signal.aborted ? null : await deps.run({ routine, text: core.prompt(routine), limitMs: RUN_LIMIT_MS, signal: controller.signal, onTurn: (tag) => (run.turn = tag) });
+    const res = controller.signal.aborted ? null : await deps.run({ routine, conversationId: await conversationFor(routine), text: core.prompt(routine), limitMs: RUN_LIMIT_MS, signal: controller.signal, onTurn: (tag) => (run.turn = tag) });
     if (controller.signal.aborted) {
       // Stopped on purpose (Stop in the chat, deleted, switched off): no failure notice, no retry. A deleted
       // routine isn't written back (update does nothing for a missing id).
@@ -179,7 +189,7 @@ async function runNow(id, { reason = 'request', signal = null } = {}) {
     if (routine.notify || !res.ok) deps.notify({ type: 'finished', id, name: routine.name, ok: res.ok, summary, conversationId: res.conversationId });
     return { ok: res.ok, summary, conversationId: res.conversationId };
   } catch (err) {
-    // deps.run never rejects (main.js resolves every outcome), but if it or a write does, the record
+    // deps.run never rejects (turns.run resolves every outcome), but if it or a write does, the record
     // mustn't say 'running' until the next launch.
     await update(id, { lastStatus: 'error', lastSummary: String(err?.message || err).slice(0, 400) }).catch((e) => log.warn('routine status not saved', { error: e }));
     throw err;

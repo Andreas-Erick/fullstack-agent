@@ -5,23 +5,30 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fx = require('./appfixture')('routinestop');
 const { approvals, routines, untilTrue, allTools } = fx;
+const { stub } = require('./helpers');
 
 const runs = [];
 const notes = [];
+const conversations = []; // where each run's turn went
+const aborted = []; // the turns that heard the stop
 let routinesStarted = false;
 function startRoutines() {
   if (routinesStarted) return;
   routinesStarted = true;
-  // As main.js startRoutines: a stop resolves the run as stopped, with the conversation it had.
+  // A brain that writes until it is stopped; everything else (turns.js, the store, routines.js) is the app's own.
+  stub({
+    './llm': {
+      runTurn: ({ conv, signal }) =>
+        new Promise((_, reject) => {
+          conversations.push(conv.id);
+          signal.addEventListener('abort', () => (aborted.push(conv.id), reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))), { once: true });
+        }),
+    },
+  });
+  const turns = fx.load('main/turns.js').create({ send() {}, toWindow() {} });
+  // As main.js startRoutines.
   routines.start({
-    run: ({ routine, signal, onTurn }) =>
-      new Promise((resolve) => {
-        onTurn?.('rt0stop');
-        runs.push(routine.id);
-        const stop = () => resolve({ ok: false, error: 'Stopped', stopped: true, conversationId: 'c-routine-stop' });
-        if (signal?.aborted) return stop();
-        signal?.addEventListener('abort', stop, { once: true });
-      }),
+    run: ({ routine, conversationId, text, limitMs, signal, onTurn }) => (runs.push(routine.id), turns.run({ conversationId, text, display: `⏰ ${routine.name}`, routine: routine.id, limitMs, signal, onTag: onTurn })),
     notify: (ev) => notes.push(ev),
   });
 }
@@ -33,7 +40,7 @@ test('Stop in the chat reaches the routine it ran (routine_run → runNow’s si
   const ctx = { emit() {}, signal: ctl.signal, turn: approvals.newTurn({ signal: ctl.signal }) };
   notes.length = 0;
   const call = allTools().execute('routine_run', { id: r.id }, ctx);
-  await untilTrue(() => runs.includes(r.id));
+  await untilTrue(() => runs.includes(r.id) && conversations.length === 1);
   ctl.abort();
   const out = await call;
   assert.strictEqual(out.ok, true, JSON.stringify(out));
@@ -41,7 +48,8 @@ test('Stop in the chat reaches the routine it ran (routine_run → runNow’s si
   assert.strictEqual(out.result.summary, 'Stopped before it finished.');
   const row = (await routines.list()).find((x) => x.id === r.id);
   assert.strictEqual(row.lastStatus, 'stopped');
-  assert.strictEqual(row.conversationId, 'c-routine-stop', 'the run’s conversation is kept');
+  assert.strictEqual(row.conversationId, conversations[0], 'the run’s conversation is kept');
+  await untilTrue(() => aborted.includes(conversations[0])); // the turn itself was stopped
   assert.ok(notes.some((n) => n.type === 'started'));
   assert.ok(!notes.some((n) => n.type === 'finished'), 'no failure notice for a stop');
   // Not busy any more: the next run starts.
