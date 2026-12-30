@@ -91,6 +91,9 @@ async function style(voice) {
   return data;
 }
 
+// How loud a sentence came out: "no sound" with a normal peak in the log was lost after the voice made it.
+const peakOf = (samples) => samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0);
+
 // Where a sentence's time goes (voice.js logs the first ones after a load, with what the window was
 // doing meanwhile): a short sentence took as long as a long one (0.8–2 s).
 async function generate({ model, tokenizer, phonemize }, text, voice, speed) {
@@ -104,7 +107,7 @@ async function generate({ model, tokenizer, phonemize }, text, voice, speed) {
   const t2 = performance.now();
   const { waveform } = await model({ input_ids, style: new Tensor('float32', s, [1, 256]), speed: new Tensor('float32', [speed], [1]) });
   const t3 = performance.now();
-  const timing = { tokens, phonemeMs: Math.round(t1 - t0), modelMs: Math.round(t3 - t2), audioSec: +(waveform.data.length / 24000).toFixed(2) };
+  const timing = { tokens, phonemeMs: Math.round(t1 - t0), modelMs: Math.round(t3 - t2), audioSec: +(waveform.data.length / 24000).toFixed(2), peak: +peakOf(waveform.data).toFixed(2) };
   return { samples: waveform.data, timing };
 }
 
