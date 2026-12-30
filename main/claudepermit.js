@@ -3,7 +3,6 @@
 // Vault edits are fine, own-code edits need approval, shell commands outside the safe list always ask,
 // connectors follow the user's level, anything else outside the allowed folders is denied. Whether the
 // session has a running turn at all is the caller's question. test/claudepermit.test.js, claudeguard.test.js.
-const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const github = require('./github');
@@ -12,6 +11,7 @@ const log = require('./logger');
 const connectors = require('./connectors');
 const turnguard = require('./turnguard');
 const { safeCommand } = require('./commandsafety');
+const { inside, relativeReal, hasReservedPart } = require('./files');
 
 const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 
@@ -19,24 +19,6 @@ const allow = (input) => ({ behavior: 'allow', updatedInput: input });
 const deny = (message) => ({ behavior: 'deny', message });
 /** The user's answer to a question (approvals.gate) as Claude Code's. */
 const answered = (r, input) => (r.allow ? allow(input) : deny(`User did not approve: ${r.reason}`));
-
-// Where a path really is: the nearest part that exists, resolved (a Windows short name such as GIT~1, a
-// link or a junction becomes what it names), plus the parts that don't exist yet.
-function realPath(p) {
-  let probe = path.resolve(p);
-  const rest = [];
-  while (!fs.existsSync(probe)) {
-    const up = path.dirname(probe);
-    if (up === probe) return path.resolve(p);
-    rest.unshift(path.basename(probe));
-    probe = up;
-  }
-  try {
-    return path.join(fs.realpathSync.native(probe), ...rest);
-  } catch {
-    return path.resolve(p);
-  }
-}
 
 // Vault paths that matter beyond the note itself (relative to the vault, as the OS compares names):
 // 'prompt' for what the system prompt reads every turn (memory.js, obsidian.startupContext), 'package'
@@ -51,12 +33,6 @@ function vaultGuarded(rel) {
   if (parts.length === 1 && PROMPT_NOTES.includes(parts[0])) return 'prompt';
   if (parts.length > 1 && PROMPT_FOLDERS.includes(parts[0])) return 'prompt';
   return '';
-}
-
-function inside(root, file) {
-  if (!root || !file) return false;
-  const rel = path.relative(path.resolve(root), path.resolve(file));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
 /**
@@ -84,11 +60,11 @@ async function decideEdit(tool, input, spec, turn) {
     // The vault's own machinery (.git: vaultgit runs git there; .obsidian: Obsidian loads its plugins
     // from it; .trash, node_modules) is never written from a session, as the app's own vault tools
     // refuse it. Compared where the file really is, so GIT~1 is .git and a link can't lead out.
-    const rel = path.relative(realPath(vault), realPath(file));
-    if (rel.startsWith('..') || path.isAbsolute(rel)) return deny('That path leads out of the vault.');
+    const rel = relativeReal(vault, file);
+    if (rel === null) return deny('That path leads out of the vault.');
     // A colon names an NTFS stream (".git::$INDEX_ALLOCATION" is .git itself); no note name has one.
     if (rel.includes(':')) return deny('A vault path can’t contain “:” (Obsidian doesn’t allow it in a note’s name either).');
-    if (require('./files').hasReservedPart(rel, require('./obsidian').IGNORE)) return deny('The vault’s .git, .obsidian, .trash and node_modules folders are not edited from here.');
+    if (hasReservedPart(rel, require('./obsidian').IGNORE)) return deny('The vault’s .git, .obsidian, .trash and node_modules folders are not edited from here.');
     // After outside content, a note the prompt reads in later turns (memories, Profile, Active
     // Priorities, Jobs) or a package manifest a command would run asks, each one: else a page's
     // words would come back as the user's own data in a clean turn.
@@ -105,7 +81,7 @@ async function decideEdit(tool, input, spec, turn) {
     if (!allowSelfModify) return deny('Self-modification is disabled in Settings.');
     const rel = path.relative(codeRoot, file).split(path.sep).join('/');
     // Any part, compared as the OS does (".GIT/hooks" is .git/hooks on Windows).
-    if (require('./files').hasReservedPart(rel, ['node_modules', '.git'])) return deny('node_modules/ and .git/ must not be modified.');
+    if (hasReservedPart(rel, ['node_modules', '.git'])) return deny('node_modules/ and .git/ must not be modified.');
     const preview = String(input.new_string ?? input.content ?? '').slice(0, 600);
     const r = await approvals.gate(turn, 'self_modify', `Change its own code (${rel})`, `${tool} ${rel}${preview ? `\n\n${preview}` : ''}`);
     return answered(r, input);
@@ -119,11 +95,11 @@ async function decideRepoEdit(tool, file, input, turn) {
   const repo = github.repoOf(file);
   if (!repo) return deny('Edit files inside a cloned repository (owner/name folder).');
   // Compared where the file really is: a link or junction committed in the clone can't lead out of it.
-  const real = path.relative(realPath(github.localPath(repo)), realPath(file));
-  if (!real || real.startsWith('..') || path.isAbsolute(real)) return deny(`That path leads out of ${repo}.`);
+  const real = relativeReal(github.localPath(repo), file);
+  if (!real) return deny(`That path leads out of ${repo}.`);
   if (real.includes(':')) return deny('A file path in a repository can’t contain “:”.');
   const rel = path.relative(github.localPath(repo), file).split(path.sep).join('/');
-  if (require('./files').hasReservedPart(rel, ['.git']) || require('./files').hasReservedPart(real, ['.git'])) return deny('.git must not be modified.');
+  if (hasReservedPart(rel, ['.git']) || hasReservedPart(real, ['.git'])) return deny('.git must not be modified.');
   let branch;
   try {
     ({ branch } = await github.requireWorkBranch(repo));

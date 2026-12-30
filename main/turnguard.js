@@ -15,6 +15,7 @@
 const path = require('path');
 const connectors = require('./connectors');
 const outbound = require('./outboundcore');
+const { inside } = require('./files');
 
 // Claude Code's own tools whose results are outside content wherever they point.
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -39,12 +40,6 @@ const isTainted = (turn) => Boolean(turn?.tainted);
 
 /** Tainted with the taint guard on: the warning on dialogs and the extra questions follow this. */
 const guarded = (turn, settings) => isTainted(turn) && Boolean(settings?.safety?.taintGuard);
-
-function inside(root, file) {
-  if (!root || !file) return false;
-  const rel = path.relative(path.resolve(root), path.resolve(file));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
-}
 
 /** The folder a Read, Glob or Grep call looks in (relative to `cwd`); a glob pattern's fixed part counts when absolute. */
 function readTarget(input, cwd) {

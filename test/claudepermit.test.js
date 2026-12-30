@@ -105,6 +105,27 @@ test('what runs and what is refused, both without a question', async () => {
   assert.deepStrictEqual(asked, []);
 });
 
+test('a dangling link in the vault or a clone leads out: it is not a file that isn’t there yet', async (t) => {
+  asked.length = 0;
+  yes = true;
+  const link = (at) => {
+    fs.symlinkSync(path.join(tmp, 'not-yet'), at, 'junction');
+    t.after(() => fs.rmSync(at, { force: true, recursive: false }));
+    return at;
+  };
+  const inVault = link(path.join(vault, 'dangling'));
+  const inClone = link(path.join(clone, 'dangling'));
+  for (const rest of [[], ['a.md'], ['new', 'a.md']]) {
+    assert.deepStrictEqual(await ask('Write', { file_path: path.join(inVault, ...rest) }), { behavior: 'deny', message: 'That path leads out of the vault.' });
+    assert.deepStrictEqual(await ask('Write', { file_path: path.join(inClone, ...rest) }), { behavior: 'deny', message: 'That path leads out of owner/name.' });
+  }
+  assert.deepStrictEqual(asked, [], 'refused before any question');
+  // A folder that simply isn't there yet stays fine, also in a vault that has not been made.
+  assert.strictEqual((await ask('Write', { file_path: path.join(vault, 'New', 'deep', 'a.md') })).behavior, 'allow');
+  const fresh = path.join(tmp, 'new-vault');
+  assert.strictEqual((await ask('Write', { file_path: path.join(fresh, 'a.md') }, { spec: { vault: fresh } })).behavior, 'allow');
+});
+
 test('a yes to a connector covers that service for the rest of the turn; an approved read taints it', async () => {
   asked.length = 0;
   yes = true;
