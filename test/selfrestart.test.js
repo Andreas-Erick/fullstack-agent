@@ -15,7 +15,8 @@ const block = (start) => {
 
 test('restarting goes through the normal quit, without a handoff note', () => {
   const restart = block("handle('self:restart'");
-  assert.match(restart, /handoffDone = true;/, 'no "where we left off" note for a restart');
+  // letGo: the quit goes straight through, without a "where we left off" note (test/closing.test.js).
+  assert.match(restart, /closing\.letGo\(\);[\s\S]*app\.quit\(\);/);
   assert.match(restart, /app\.relaunch\(\);\s*app\.quit\(\);/);
   assert.doesNotMatch(restart, /app\.exit/);
 });

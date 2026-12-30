@@ -1,6 +1,6 @@
 // "Where we left off" (main/handoff.js): the card on an empty chat that offers to continue the last
 // conversation, and the note for the launch greeting. The note itself is written while the window is
-// already hidden (main.js closeWithHandoff), so there is no closing screen.
+// already hidden (main/closing.js), so there is no closing screen.
 import { api, el } from './util.js';
 
 let note; // the note from the last close (null when none, or dismissed)

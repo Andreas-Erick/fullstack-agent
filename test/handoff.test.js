@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { ROOT, stub, load, tmpDir, quietLog, fileStore } = require('./helpers');
+const { stub, load, tmpDir, quietLog, fileStore } = require('./helpers');
 
 const dir = tmpDir('nexus-handoff-');
 const now = Date.now();
@@ -154,7 +154,7 @@ test('two writes at once make one model call', async () => {
   assert.strictEqual(two.at, one.at, 'the second found nothing new');
 });
 
-// A second launch while the hidden window writes its note (main.js second-instance) calls skip().
+// A second launch while the hidden window writes its note (closing.js show) calls skip().
 test('skip() cuts every write already asked for, even one that hasn’t reached the model yet', async () => {
   convs.a.updatedAt = Date.now() + 10;
   llmCalls = 0;
@@ -225,30 +225,4 @@ test('a basic note is summarized on the next close; an AI one with nothing new i
   assert.strictEqual(ai.dismissed, true, 'the same note, now summarized: still dismissed');
   assert.strictEqual((await handoff.write()).at, ai.at);
   assert.strictEqual(llmCalls, 1);
-});
-
-test('closing hides the window before the note, and asking for it meanwhile brings it back (main/main.js)', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'main/main.js'), 'utf8');
-  const from = (start) => {
-    const s = src.slice(src.indexOf(start));
-    return s.slice(0, s.indexOf('\n}'));
-  };
-  const close = from('async function closeWithHandoff');
-  assert.ok(close.indexOf('hideForClose()') > 0 && close.indexOf('hideForClose()') < close.indexOf('handoff.write('), 'hidden first');
-  assert.ok(close.indexOf('if (reopenRequested) return;') > 0 && close.indexOf('if (reopenRequested) return;') < close.indexOf('hideForClose()'), 'asked for again during the settings read: never hidden');
-  assert.match(close, /handoff\.write\(\{ replying: turns\.replying\(\) \}\)/, 'the running conversations (a Set, test/turns.test.js), not a count');
-  assert.match(close, /if \(reopenRequested\) reopenAfterClose\(\)/);
-  assert.match(from('function hideForClose'), /setAudioMuted\(true\)[\s\S]*\.hide\(\)/);
-  const show = from('function showMain');
-  assert.match(show, /if \(closing && !handoffDone\) \{[^}]*reopenRequested = true;[^}]*handoff\.skip\(\);[^}]*return;/);
-  assert.match(show, /if \(win\.isMinimized\(\)\) win\.restore\(\);\s*win\.show\(\);\s*win\.focus\(\);/);
-  assert.match(from('function reopenAfterClose'), /setAudioMuted\(false\)[\s\S]*showMain\(/);
-  assert.match(src, /app\.on\('second-instance', \(\) => showMain\(\)\)/);
-  assert.match(src, /app\.on\('activate', \(\) => \{\s*if \(closing && !handoffDone\) showMain\(\)/, 'the macOS dock too');
-  // The voice shortcut and the notifications' clicks once showed the hidden window, which the finished
-  // note then closed under the user: every way back goes through showMain.
-  const rest = src.replace(show, '').replace("win.once('ready-to-show', () => !smoke.active && win.show());", '');
-  assert.doesNotMatch(rest, /\bwin\.(show|focus)\(\)/);
-  assert.doesNotMatch(src, /app:closing/, 'no closing screen');
-  assert.doesNotMatch(src, /handoff:skip/, 'skip is main-only');
 });

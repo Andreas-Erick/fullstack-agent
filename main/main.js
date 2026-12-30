@@ -84,15 +84,29 @@ let win = null;
 const redo = require('./redo');
 // Chat turns (main/turns.js): the window and paired devices hear them through send; setup only through toWindow.
 const turns = require('./turns').create({ send, toWindow });
-const { tagFor } = require('./turns');
 // What the window and paired devices see of a message or chat event (main/projections.js).
 const projections = require('./projections');
+// The main window's close and return: every way back to the window goes through closing.show (main/closing.js).
+const closing = require('./closing').create({
+  window: () => win,
+  quit: () => app.quit(),
+  settings: () => store.getSettings(),
+  // A chat deleted from History still waiting on its Undo: deleted now (turns.js), and forgotten like any other.
+  settle: async () => {
+    const gone = await turns.settleHeldDelete();
+    if (gone) (require('./historysearch').forget(gone), companion.dataChanged(['conversations']));
+  },
+  // The conversations with a reply still being written: "interrupted" only if the note's own one is among
+  // them, not because a routine or the tasks sync was running elsewhere.
+  note: () => handoff.write({ replying: turns.replying() }),
+  skipNote: () => handoff.skip(),
+});
 
 // A second copy (e.g. a double click) hands over to the running one and exits at once, before it
 // can open a window or touch the same files.
 if (!app.requestSingleInstanceLock()) app.exit(0);
-// Started again (also while the hidden window finishes its handoff note: showMain calls the close off).
-app.on('second-instance', () => showMain());
+// Started again (also while the hidden window finishes its handoff note: that calls the close off).
+app.on('second-instance', () => closing.show());
 
 function registerAppProtocol() {
   protocol.handle('app', async (request) => {
@@ -166,15 +180,10 @@ function createWindow() {
   win.on('leave-full-screen', () => toWindow('win:fullscreen', false));
   win.on('closed', () => (win = null));
   // Closing: the window hides while the agent notes where we left off (handoff.js), then really closes.
-  handoffDone = false;
-  closing = false;
-  win.on('close', (e) => {
-    if (handoffDone) return;
-    e.preventDefault();
-    closeWithHandoff();
-  });
+  closing.opened();
+  win.on('close', (e) => closing.onClose(e));
   // Windows is shutting down or logging off: don't hold it up for the note.
-  win.on('session-end', () => (handoffDone = true));
+  win.on('session-end', () => closing.letGo());
 
   // If the window's renderer crashes or is killed, reload it (a few times; then stop and say so).
   const crashes = [];
@@ -251,57 +260,13 @@ function toWindow(channel, payload) {
 // result, and Windows shows a notification while the app is in the background.
 function startRoutines() {
   routines.start({
-    run: ({ routine, text, limitMs, signal, onTurn }) =>
-      new Promise((resolve) => {
-        const requestId = `rt${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-        // The log tag its turn runs under (turns.js tags): a delete or pause from this turn's own tools
-        // doesn't stop it (routines.js stopRun).
-        onTurn?.(tagFor(requestId));
-        let conversationId = ''; // once turns.start has it (a first run makes one): a stopped run keeps it
-        // A run that takes too long (a hung tool, an approval nobody answers…) is stopped.
-        const timer = setTimeout(() => {
-          turns.abort(requestId);
-          done({ ok: false, error: `Stopped after ${Math.round(limitMs / 60000)} minutes.` });
-        }, limitMs);
-        let settled = false;
-        let stopRequested = false;
-        const done = (r) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          signal?.removeEventListener('abort', stop);
-          resolve(r);
-        };
-        // Stopped from outside (the chat reply that ran it, a delete, a switch-off): the turn is aborted, also
-        // when it was still being set up (turns.start registers the request after a few awaits).
-        const stop = () => {
-          stopRequested = true;
-          turns.abort(requestId);
-          done({ ok: false, error: 'Stopped', stopped: true, ...(conversationId ? { conversationId } : {}) });
-        };
-        if (signal?.aborted) return stop();
-        signal?.addEventListener('abort', stop, { once: true });
-        // The user's own chat (routinecore.takenOver) isn't the routine's any more: a new conversation.
-        const startIn = async () => {
-          const conv = routine.conversationId ? await store.getConversation(routine.conversationId).catch(() => null) : null; // a conversation that is gone or unreadable counts as not taken over
-          if (!conv || !require('./routinecore').takenOver(conv, routine.id)) return routine.conversationId;
-          log.info('routine gets its own conversation', { routine: routine.name, was: routine.conversationId });
-          return '';
-        };
-        startIn()
-          .then((id) => (stopRequested ? null : turns.start({ conversationId: id, text, requestId, display: `⏰ ${routine.name}`, routine: routine.id, onFinish: done })))
-          .then((started) => {
-            conversationId = started?.conversationId || '';
-            if (stopRequested) turns.abort(requestId);
-          })
-          .catch((err) => done({ ok: false, error: err.message }));
-      }),
+    run: ({ routine, conversationId, text, limitMs, signal, onTurn }) => turns.run({ conversationId, text, display: `⏰ ${routine.name}`, routine: routine.id, limitMs, signal, onTag: onTurn }),
     notify: (ev) => {
       toWindow('routine:event', ev);
       if (ev.type !== 'open') companion.dataChanged(['skills', 'conversations']); // the phone's routines list (last run) and the run's conversation
       if (ev.type !== 'finished' || (win && !win.isDestroyed() && win.isFocused()) || !Notification.isSupported()) return;
       const n = new Notification({ title: `${ev.ok ? '⏰' : '⚠'} ${ev.name}`, body: ev.summary || (ev.ok ? 'Done.' : 'The routine failed.'), silent: false });
-      n.on('click', () => showMain(() => toWindow('routine:event', { type: 'open', conversationId: ev.conversationId })));
+      n.on('click', () => closing.show(() => toWindow('routine:event', { type: 'open', conversationId: ev.conversationId })));
       n.show();
     },
   });
@@ -311,15 +276,7 @@ function startRoutines() {
 // conversation (it fetches with the connector and saves with tasks_save); the calendar hears about changes.
 function startTasks() {
   require('./tasks').init({
-    run: (text, conversationId) =>
-      new Promise((resolve) => {
-        const requestId = `tk${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-        const timer = setTimeout(() => {
-          turns.abort(requestId);
-          resolve({ ok: false, error: 'Stopped after 5 minutes.' });
-        }, 5 * 60000);
-        turns.start({ conversationId: conversationId || undefined, text, requestId, display: store.TASKS_SYNC_DISPLAY, auto: 'tasks', onFinish: (r) => (clearTimeout(timer), resolve(r)) }).catch((err) => (clearTimeout(timer), resolve({ ok: false, error: err.message })));
-      }),
+    run: (text, conversationId) => turns.run({ conversationId, text, display: store.TASKS_SYNC_DISPLAY, auto: 'tasks', limitMs: 5 * 60000 }),
     changed: () => toWindow('tasks:changed', {}),
   });
 }
@@ -333,7 +290,7 @@ function remoteAlert(ev) {
     title: ev.type === 'paired' ? `New device paired: ${ev.name}` : `${ev.name} connected from a new network`,
     body: `${ev.type === 'new-network' ? `Via ${ev.via} (${ev.ip}). ` : ''}Not you? Remove it in Settings → Remote access.`,
   });
-  n.on('click', () => showMain(() => send('remote:event', { type: 'open-settings' })));
+  n.on('click', () => closing.show(() => send('remote:event', { type: 'open-settings' })));
   n.show();
 }
 
@@ -344,7 +301,7 @@ async function registerShortcut() {
   if (!accel) return;
   try {
     // false: another app holds the keys (Electron doesn't throw for that).
-    const ok = globalShortcut.register(accel, () => showMain(() => send('voice:toggle', {})));
+    const ok = globalShortcut.register(accel, () => closing.show(() => send('voice:toggle', {})));
     if (ok) log.info('voice shortcut registered', { accel });
     else log.warn('voice shortcut not registered', { accel, reason: 'in use by another app' });
   } catch (err) {
@@ -549,7 +506,7 @@ function registerIpc() {
       .then((r) => (historysearch().forget(id), r)) // a scan running meanwhile can't keep it
       .then(convsChanged);
   });
-  // History's delete waiting on its Undo (id, or null once undone): closing settles it (closeWithHandoff).
+  // History's delete waiting on its Undo (id, or null once undone): closing settles it (closing.js).
   handle('conv:holdDelete', (id) => turns.holdDelete(id));
   handle('conv:rename', (id, title) => store.renameConversation(id, title).then(convsChanged));
   // History: ids, titles and snippets, never conversations (main/historysearch.js).
@@ -668,7 +625,7 @@ function registerIpc() {
   // Through the normal quit, so before-quit stops the helper processes and flushes the log; no
   // "where we left off" note for a restart.
   handle('self:restart', () => {
-    handoffDone = true;
+    closing.letGo();
     log.info('app restart');
     app.relaunch();
     app.quit();
@@ -1000,93 +957,14 @@ app.whenReady().then(async () => {
   claudecode.sweepStaleTemp().catch(ignore('stale temp folders not swept'));
 
   app.on('activate', () => {
-    if (closing && !handoffDone) showMain(); // the dock while the window is hidden for its handoff note
+    if (closing.held()) closing.show(); // the dock while the window is hidden for its handoff note
     else if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
-// The handoff note on closing: the window is gone at once (hidden and muted) while the note is written
-// behind it, then it really closes. Starting the app again meanwhile brings the same window back.
-let handoffDone = false;
-let closing = false;
-let quitAfterHandoff = false;
-let reopenRequested = false; // the window was asked for while the note was being written (showMain)
-const afterReopen = []; // what those requests do once it is back (open a routine's chat, start listening)
-
-// Every way the main window is brought to the front (a second launch, the voice shortcut, a notification's
-// click, the macOS dock) goes through here, then runs `then`. While the window is hidden for closing, the
-// close is called off instead: skip() cuts the note short, and the window comes back (then `then`) once
-// it is written, rather than being shown now and closed under the user when the note finishes.
-function showMain(then = null) {
-  if (closing && !handoffDone) {
-    reopenRequested = true;
-    if (then) afterReopen.push(then);
-    handoff.skip();
-    return;
-  }
-  if (!win || win.isDestroyed()) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
-  then?.();
-}
-
-function hideForClose() {
-  if (!win || win.isDestroyed()) return;
-  // Mutes what the page plays (the offline, cloud and VoiceStudio voices, sounds); the system voice
-  // (speechSynthesis) is spoken by the OS, not muted by this.
-  win.webContents.setAudioMuted(true);
-  win.hide();
-}
-
-// The close is called off: the window comes back as it was (restored if it was minimized), and a later
-// close writes the note again.
-function reopenAfterClose() {
-  closing = false;
-  quitAfterHandoff = false;
-  reopenRequested = false;
-  const then = afterReopen.splice(0);
-  if (!win || win.isDestroyed()) return;
-  win.webContents.setAudioMuted(false);
-  showMain(() => then.forEach((fn) => fn()));
-}
-
-async function closeWithHandoff() {
-  if (closing) return;
-  closing = true;
-  try {
-    // A chat deleted from History still waiting on its Undo goes now: before the note picks its
-    // conversation, and before the window closes (with the note off, the window's own delete could be cut).
-    const gone = await turns.settleHeldDelete().catch((error) => (log.warn('held delete not settled', { error }), null));
-    if (gone) (require('./historysearch').forget(gone), companion.dataChanged(['conversations']));
-    const s = await store.getSettings();
-    if (reopenRequested) return; // asked for again while the settings were read: no note, never hidden
-    if (s.onboarded && s.journal.handoffOnClose !== false) {
-      hideForClose();
-      // The conversations with a reply still being written: "interrupted" only if the note's own one is
-      // among them, not because a routine or the tasks sync was running elsewhere.
-      await handoff.write({ replying: turns.replying() });
-    }
-  } catch (err) {
-    log.warn('handoff on close failed', { error: err });
-  } finally {
-    if (reopenRequested) reopenAfterClose();
-    else {
-      handoffDone = true;
-      if (quitAfterHandoff) app.quit();
-      else if (win && !win.isDestroyed()) win.close();
-    }
-  }
-}
-
 app.on('before-quit', (e) => {
   // Quit from the menu or Cmd+Q: write the handoff first, then quit for real.
-  if (!handoffDone && win && !win.isDestroyed()) {
-    e.preventDefault();
-    quitAfterHandoff = true;
-    closeWithHandoff();
-    return;
-  }
+  if (closing.onBeforeQuit(e)) return;
   log.info('app quit');
   log.flush();
   claudecode.shutdown();

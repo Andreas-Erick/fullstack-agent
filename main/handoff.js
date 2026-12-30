@@ -2,8 +2,8 @@
 // user's latest own conversation (what was going on, open threads, next steps; a routine's run is never
 // the topic). The next session reads it in its system prompt (prompt.js), the chat shows it as a card
 // with "Continue", and the launch greeting mentions it. Stored in <userData>/handoff.json, mirrored to
-// "Where We Left Off.md" in the vault. The window is already hidden meanwhile (main.js closeWithHandoff);
-// the summary has a time limit and skip() (the window asked for again: main.js showMain) cuts it short;
+// "Where We Left Off.md" in the vault. The window is already hidden meanwhile (closing.js);
+// the summary has a time limit and skip() (the window asked for again: closing.js show) cuts it short;
 // either way a basic note (built without the model) is kept, and the next close tries the model again.
 // One write at a time.
 const path = require('path');
