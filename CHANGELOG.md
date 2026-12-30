@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.32 — 2026-12-30
+
+- **The voice follows your headset**: a headset or speakers connected while Siren was running stayed silent (she "talked", the caption moved, nothing was heard), because the window kept playing on the output it had started with. She now moves to the output in use, within a moment and without losing her place.
+- **The offline voice starts sooner**: the decorative animations hold still for the moment you wait for her first words, since they used the same part of the graphics card. The face keeps moving.
+- **Fixes**: a status light no longer turns red for a brain you have already switched away from. On the phone, a failed or stopped reply keeps its reason. A task sync or a routine that runs out of time while it is still starting is really stopped, and a routine's first run that ran out of time keeps its conversation. "Remove all devices" also ends a pairing code redeemed at that very moment, and a device whose access you changed is reported as disconnected when it stays away. A link inside the notes folder or a cloned repository that points nowhere is refused for writing.
+- **For developers**: new modules `main/claudepermit.js` (what a Claude session's tool call may do), `main/closing.js` (the window's close and return), `main/devices.js` (the paired devices), `renderer/js/statuslights.js` (the lights' checks) and `renderer/js/audiooutput.js`; `turns.run` (a turn the app starts itself, awaited), `chatcore.createPacer` (streamed renders). The sentence log carries `peak`. The map is updated.
+
 ## 2.7.31 — 2026-11-22
 
 - **If you used an earlier version: new shortcut numbers and names.** The rail now shows the everyday places: Chat, Notes, Calendar, Memories, Documents, More and Settings. The keyboard follows it: Ctrl+1 Chat, Ctrl+2 Notes, Ctrl+3 Calendar, Ctrl+4 Memories, Ctrl+5 Documents, Ctrl+, Settings (Ctrl+9 still opens Notes; Ctrl+Shift+N, Ctrl+H and Ctrl+Shift+1/2/3 are unchanged). More holds Face, Skills & routines, Inner World, **Library** (formerly Vault), **How Siren works** (formerly Architecture) and **Changes Siren made to itself** (formerly Evolution); those have no number. The Memory vault is now Memories, and Settings is called Settings everywhere. Notes is the one place to write notes: the Library no longer has New note. The "SYS.03 //" codes show only at the full HUD effects level.

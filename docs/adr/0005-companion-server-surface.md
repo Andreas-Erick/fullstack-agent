@@ -23,7 +23,7 @@ reachable over a LAN or a tunnel.
 The last option, in `main/companion.js`. It is off by default and
 desktop-only to switch on (never in the agent's `SETTABLE`).
 
-- Pairing: a 6-digit code or QR secret becomes a device token; only
+- Pairing (`main/devices.js`): a 6-digit code or QR secret becomes a device token; only
   its hash is stored. Every route checks the token, Host and Origin.
 - Scope: chat, conversations and the schedule read-only, the data
   screens through `main/companiondata.js` behind `remote.shareData`.
