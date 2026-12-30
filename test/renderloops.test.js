@@ -1,13 +1,14 @@
 // Render loops that rest and code that lets go, where the code needs the DOM (pinned by its source): the
 // room inside a building stops outside the World view, the village gates every frame (followed residents
 // too) and eases the follow by time, a live chart plays at 30 fps and only while shown, the chat renders a
-// streamed reply once per frame (only what the Face layout shows), opens the chat asked for last, the
+// streamed reply once per paced frame (only what the Face layout shows), opens the chat asked for last, the
 // document viewer disposes of the document it replaces, and a call cut off before it reported back is
 // worded as such in the window and main. The pure parts are tested in perf, livedoc, docview, redocore.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { ROOT, stub, load, quietLog, tmpDir } = require('./helpers');
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
@@ -159,26 +160,103 @@ test('docview: each document is disposed by the next; listeners go with it; view
   assert.ok(at(show, 'if (seq !== showSeq) return;') < at(show, 'document.title = doc.name;'), 'a slower load never lands under the next');
 });
 
+// chatcore.js is an ES module by content only: imported as a copy, with its one import beside it.
+async function chatcore() {
+  const dir = tmpDir('nexus-pacer-');
+  fs.copyFileSync(path.join(ROOT, 'renderer/js/chatcore.js'), path.join(dir, 'chatcore.mjs'));
+  fs.copyFileSync(path.join(ROOT, 'renderer/js/braintable.mjs'), path.join(dir, 'braintable.mjs'));
+  return import(pathToFileURL(path.join(dir, 'chatcore.mjs')).href);
+}
+
+// A clock with timers and display frames (16 ms apart), advanced by hand.
+function fakeClock() {
+  let time = 1000;
+  const timers = [];
+  let frames = [];
+  return {
+    deps: { now: () => time, later: (fn, ms) => timers.push({ fn, at: time + ms }), raf: (fn) => frames.push(fn) },
+    pending: () => timers.length + frames.length,
+    spend: (ms) => (time += ms),
+    run(ms) {
+      for (const end = time + ms; time < end; ) {
+        time += 1;
+        for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= time) timers.splice(i, 1)[0].fn();
+        if (time % 16 === 0) {
+          const due = frames;
+          frames = [];
+          due.forEach((fn) => fn());
+        }
+      }
+    },
+  };
+}
+
 // Regression (perf audit OPT-04): a long streamed reply re-rendered its whole Markdown every frame, up to
 // ~20 ms a frame at the end of a long answer, on the thread that draws the face. The next render waits
-// three times the last one's cost (a cheap one still runs every frame); the end of a reply renders at once.
-test('chat and phone: streamed renders are spaced by their own cost', () => {
-  const file = 'renderer/js/chat.js';
-  assert.match(read(file), /const RENDER_SPACING = 3;/);
-  const active = slice(file, 'function renderActive() {', '\n}\n');
-  assert.ok(at(active, 't.view.renderQueued = true;') < at(active, 'const wait = Math.max(0, (t.view.nextRenderAt || 0) - performance.now());'));
-  assert.match(active, /if \(wait > 0\) setTimeout\(\(\) => renderFrame\(t\), wait\);\n\s+else renderFrame\(t\);/);
-  const frame = slice(file, 'function renderFrame(t) {', '\n}\n');
-  assert.ok(at(frame, 'const started = performance.now();') < at(frame, 'renderMarkdown('));
-  assert.ok(at(frame, 'scrollToBottom();') < at(frame, 'v.nextRenderAt = now + RENDER_SPACING * (now - started);'));
-  assert.ok(!/nextRenderAt/.test(slice(file, "case 'done': {", "case 'failed':")), 'the final render never waits');
+// three times the last one's cost (a cheap one still runs every frame).
+test('pacer: one frame pending, and the next waits three times the last draw’s cost', async () => {
+  const { createPacer } = await chatcore();
+  const clock = fakeClock();
+  const pacer = createPacer(clock.deps);
+  const drawn = [];
+  const draw = (cost) => () => {
+    drawn.push(clock.deps.now());
+    clock.spend(cost);
+  };
+  pacer.ask(draw(20));
+  pacer.ask(draw(20));
+  assert.strictEqual(clock.pending(), 1, 'one frame pending');
+  assert.strictEqual(drawn.length, 0, 'drawn on a frame, not at once');
+  clock.run(16);
+  assert.strictEqual(drawn.length, 1);
+  const ended = drawn[0] + 20;
+  pacer.ask(draw(0));
+  clock.run(ended + 59 - clock.deps.now());
+  assert.strictEqual(drawn.length, 1, 'still waiting out 3 × 20 ms');
+  clock.run(20);
+  assert.strictEqual(drawn.length, 2);
+  assert.ok(drawn[1] >= ended + 60 && drawn[1] < ended + 60 + 17, 'on the first frame after the wait');
+  // A draw that cost nothing: the next one is on the very next frame.
+  pacer.ask(draw(0));
+  clock.run(16);
+  assert.strictEqual(drawn.length, 3);
+});
 
-  const phone = slice('renderer/remote/chatview.js', 'function renderTurn(turn) {', '\n}\n');
-  assert.match(read('renderer/remote/chatview.js'), /const RENDER_SPACING = 3;/);
-  assert.match(phone, /if \(v\.raf \|\| v\.renderWait\) return;/);
-  assert.ok(at(phone, 'const started = performance.now();') < at(phone, 'v.bubble.innerHTML = markdown(turn.text);'));
-  assert.match(phone, /v\.nextRenderAt = now \+ RENDER_SPACING \* \(now - started\);/);
-  assert.match(phone, /if \(wait > 0\) v\.renderWait = setTimeout\(draw, wait\);\n\s+else draw\(\);/);
+test('pacer: cancel drops a pending render, waiting or about to draw, and the next ask works', async () => {
+  const { createPacer } = await chatcore();
+  const clock = fakeClock();
+  const pacer = createPacer(clock.deps);
+  const drawn = [];
+  pacer.ask(() => drawn.push('a'));
+  pacer.cancel(); // its frame was already asked for
+  clock.run(100);
+  assert.deepStrictEqual(drawn, []);
+  pacer.ask(() => clock.spend(10));
+  clock.run(16);
+  pacer.ask(() => drawn.push('b'));
+  pacer.cancel(); // still on its timer
+  pacer.ask(() => drawn.push('c'));
+  clock.run(100);
+  assert.deepStrictEqual(drawn, ['c'], 'only the ask after the cancel, once');
+});
+
+// The three places a streamed reply is drawn, and the ends that must not be drawn over.
+test('chat and phone: streamed renders go through the pacer; a finished reply cancels the pending one', () => {
+  const file = 'renderer/js/chat.js';
+  assert.match(slice(file, 'function replyView() {', '\n}\n'), /pacer: chatcore\.createPacer\(\)/);
+  assert.match(slice(file, 'function renderActive() {', '\n}\n'), /t\?\.view\.pacer\.ask\(\(\) => renderFrame\(t\)\);/);
+  const other = slice(file, 'function drawOther(step) {', '\n}\n');
+  assert.match(other, /case 'retract':\n\s+t\.view\.pacer\.ask\(/, 'a followed reply too');
+  assert.ok(!/requestAnimationFrame/.test(other));
+  assert.match(other, /case 'done': \{\n\s+const m = [^\n]*\n\s+t\.view\.pacer\.cancel\(\);/);
+  assert.match(other, /case 'stopped':\n\s+t\.view\.pacer\.cancel\(\);/);
+  assert.match(slice(file, 'function finish(turn) {', '\n}\n'), /turn\?\.view\?\.pacer\.cancel\(\);/);
+  assert.ok(!/pacer/.test(slice(file, "case 'done': {", "case 'failed':")), 'the final render never waits');
+
+  const phone = 'renderer/remote/chatview.js';
+  assert.match(slice(phone, 'export function turnView(', '\n}\n'), /pacer: chatcore\.createPacer\(\)/);
+  assert.match(slice(phone, 'function renderTurn(turn) {', '\n}\n'), /turn\.view\.pacer\.ask\(/);
+  assert.match(slice(phone, 'export function endTurn(turn) {', '\n}\n'), /turn\.view\.pacer\.cancel\(\);/);
 });
 
 // Regression (perf audit OPT-02): every autosave in Notes (each pause in typing) made the view list every

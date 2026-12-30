@@ -235,8 +235,9 @@ const STEADY = `(async () => {
 
 // The window in the background (body.fx-rest: the HUD's loops paused): a reply and a notice that
 // arrive then, and a view opened then, must still show. A paused entrance held its first frame,
-// opacity 0, until the window got focus. Run inside painting(). Returns the problems found.
-const REST = `(async () => {
+// opacity 0, until the window got focus. The same while the loops yield to the offline voice (body.fx-yield).
+// Run inside painting(). Returns the problems found.
+const REST = (cls) => `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // The clock moves only when a frame is drawn, and the first one catches it up in one jump: first the
   // entrances on \`nodes\` start, then a second of animation time, longer than any of them. False when
@@ -253,12 +254,12 @@ const REST = `(async () => {
   const found = [];
   const shows = (what, n) => {
     const o = getComputedStyle(n).opacity;
-    if (o !== '1') found.push(what + ' stays invisible while the window is in the background (opacity ' + o + ')');
+    if (o !== '1') found.push(what + ' stays invisible under ${cls} (opacity ' + o + ')');
   };
   const body = document.body;
-  const had = ['fx-rest', 'fx-hud', 'fx-still'].filter((c) => body.classList.contains(c));
-  body.classList.add('fx-rest', 'fx-hud');
-  body.classList.remove('fx-still');
+  const had = ['fx-rest', 'fx-yield', 'fx-hud', 'fx-still'].filter((c) => body.classList.contains(c));
+  body.classList.remove('fx-rest', 'fx-yield', 'fx-still');
+  body.classList.add('${cls}', 'fx-hud');
   document.querySelector('.rail-btn[data-view="chat"]').click();
   const probe = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text });
   const msg = probe('msg assistant', 'A reply that arrived in the background');
@@ -274,7 +275,7 @@ const REST = `(async () => {
   } else found.push('the hidden window drew no frames, so nothing could be checked');
   msg.remove();
   note.remove();
-  body.classList.remove('fx-rest', 'fx-hud', 'fx-still');
+  body.classList.remove('${cls}', 'fx-hud', 'fx-still');
   body.classList.add(...had);
   document.querySelector('.rail-btn[data-view="chat"]').click();
   return found;
@@ -1136,7 +1137,7 @@ function ready(ms) {
       toured = views;
       if (MEM) return;
       if (!SHOTS) for (const p of await win.webContents.executeJavaScript(STEADY, true)) problems.push(`layout: ${p}`);
-      if (!SHOTS) for (const p of await painting(() => win.webContents.executeJavaScript(REST, true))) problems.push(`rest: ${p}`);
+      if (!SHOTS) for (const cls of ['fx-rest', 'fx-yield']) for (const p of await painting(() => win.webContents.executeJavaScript(REST(cls), true))) problems.push(`rest: ${p}`);
       if (!SHOTS) for (const p of await scanText()) problems.push(p);
       if (process.env.NEXUS_SMOKE_FACE === '1') for (const p of await checkFace()) problems.push(p);
     })

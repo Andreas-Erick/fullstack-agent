@@ -124,10 +124,26 @@ test('pairing code: wrong and malformed codes are refused and counted', async ()
   companion.cancelPairing?.();
 });
 
-test('pairing: only many wrong tries in all end it; the right code still works after a stranger’s wrong ones', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main', 'companion.js'), 'utf8');
-  assert.match(src, /pairing\.byIp\.set\(ip, \(pairing\.byIp\.get\(ip\) \|\| 0\) \+ 1\)/, 'wrong tries per address');
-  assert.match(src, /if \(\+\+pairing\.tries >= PAIR_TRIES \* 4\) pairing = null;/, 'the pairing ends after 20 wrong tries in all');
+test('pairing: only many wrong tries in all end it; the right code still works after a stranger’s wrong ones', async () => {
+  tunnelState = { mode: 'tailscale', connected: true, host: 'pc.tail1234.ts.net', url: 'https://pc.tail1234.ts.net' };
+  const pairFrom = (ip, code) => viaHost('pc.tail1234.ts.net', '/api/pair', { method: 'POST', body: { code }, headers: { Origin: 'https://pc.tail1234.ts.net', 'x-forwarded-for': ip } });
+  try {
+    let { code } = companion.startPairing();
+    for (let i = 0; i < 5; i++) assert.strictEqual((await pairFrom('198.51.100.1', 'abcdef')).status, 403);
+    assert.strictEqual((await pairFrom('198.51.100.1', code)).status, 429, 'the stranger is refused, right code or not');
+    for (let i = 0; i < 14; i++) assert.strictEqual((await pairFrom(`198.51.101.${i}`, 'abcdef')).status, 403);
+    assert.strictEqual((await pairFrom('198.51.102.1', code)).status, 200, 'the user’s phone still pairs after 19 wrong tries');
+
+    ({ code } = companion.startPairing());
+    for (let i = 0; i < 20; i++) assert.strictEqual((await pairFrom(`198.51.101.${i}`, 'abcdef')).status, 403);
+    assert.strictEqual((await companion.status()).pairing, null);
+    const r = await pairFrom('198.51.102.1', code);
+    assert.strictEqual(r.status, 403, 'the pairing ended with the twentieth');
+    assert.match(r.json().error, /No pairing in progress/);
+  } finally {
+    companion.cancelPairing();
+    tunnelState = { mode: 'off' };
+  }
 });
 
 test('QR pairing: one-time secret, reachable address only', async () => {
@@ -556,6 +572,51 @@ test('a device removed while it keeps calling stays removed', async () => {
   }
 });
 
+// What a change of access cuts: every change ends that device's open streams; only a removal takes its face links.
+test('view only, a move and a removal end the device’s open streams; only a removal ends its face links', async () => {
+  const connect = async (token) => {
+    const res = await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.strictEqual(res.status, 200);
+    const s = { open: true };
+    s.ended = res.text().then(() => (s.open = false));
+    return s;
+  };
+  const idOf = (name) => JSON.parse(fs.readFileSync(devicesFile, 'utf8')).find((d) => d.name === name).id;
+  await companion.revokeAll();
+  let token = await pairDevice('Cut phone');
+  const other = await connect(await pairDevice('Other phone'));
+  const id = idOf('Cut phone');
+  uiFace = 'custom:Aurora';
+  tunnelState = { mode: 'tailscale', connected: true, host: 'pc.tail1234.ts.net', url: 'https://pc.tail1234.ts.net' };
+  try {
+    const face = await (await fetch(`${base}/api/face`, { headers: { Authorization: `Bearer ${token}` } })).json();
+    const faceStatus = async () => (await fetch(`${base}${face.url}`)).status;
+    let s = await connect(token);
+    await companion.setReadOnly(id, true);
+    await s.ended;
+    assert.strictEqual(await faceStatus(), 200, 'view only keeps the face');
+
+    s = await connect(token);
+    const move = await (await post('/api/move', {}, { Authorization: `Bearer ${token}` })).json();
+    const moved = await viaHost('pc.tail1234.ts.net', '/api/pair', { method: 'POST', body: { move: move.secret }, headers: { Origin: 'https://pc.tail1234.ts.net' } });
+    token = moved.json().token;
+    await s.ended;
+    assert.strictEqual(await faceStatus(), 200, 'so does a move');
+
+    s = await connect(token);
+    assert.strictEqual(other.open, true, 'another device’s stream goes on');
+    await companion.revoke(id);
+    await s.ended;
+    assert.strictEqual(await faceStatus(), 404, 'a removed device’s face link is dead');
+    assert.strictEqual(other.open, true);
+    await companion.revokeAll();
+    await other.ended;
+  } finally {
+    uiFace = '';
+    tunnelState = { mode: 'off' };
+  }
+});
+
 test('the tunnel’s name alone does not make a request tunnel traffic: it must come from this computer', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'main', 'companion.js'), 'utf8');
   assert.match(src, /if \(pub && host === pub\) return isLoopback\(req\?\.socket\?\.remoteAddress\) \? 'tunnel' : null;/);
@@ -952,4 +1013,20 @@ test('a data screen’s file error is a plain 500 without the path; a codeless �
   } finally {
     data.note = saved;
   }
+});
+
+test('a device whose stream was cut (view only) and stays away is reported as disconnected', async (t) => {
+  await companion.revokeAll();
+  const token = await pairDevice('Gone phone');
+  const id = JSON.parse(fs.readFileSync(devicesFile, 'utf8'))[0].id;
+  const res = await fetch(`${base}/api/events`, { headers: { Authorization: `Bearer ${token}` } });
+  const ended = res.text();
+  alerts.length = 0;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await companion.setReadOnly(id, true);
+  await ended;
+  t.mock.timers.tick(3 * 60 * 1000);
+  t.mock.timers.reset();
+  assert.ok(alerts.some((ev) => ev.type === 'disconnected' && ev.deviceId === id));
+  await companion.revokeAll();
 });

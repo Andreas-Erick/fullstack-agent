@@ -45,7 +45,7 @@ export function initHistory(handlers) {
   on('view', ({ name }) => name !== 'chat' && closeHistory({ focus: false }));
   on('files-added', () => closeHistory({ focus: false })); // a file dropped into the chat (attach.js)
   // Closing deletes a chat still waiting on its Undo: main holds it (conv:holdDelete) and settles it before
-  // the handoff note and the close (main.js closeWithHandoff). A minimize keeps Undo; a reload settles here.
+  // the handoff note and the close (main/closing.js). A minimize keeps Undo; a reload settles here.
   window.addEventListener('beforeunload', () => settleDelete());
 }
 

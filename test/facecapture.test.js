@@ -36,6 +36,28 @@ test('cached(): the pack’s key and time from a stat, null until recorded', asy
   assert.strictEqual(await fc.cached({ ui: { face: 'rain' } }), null, 'a folder by that name is no pack');
 });
 
+// Regression: only the latest pack was kept, so switching back to a persona recorded its face again (~26 s of
+// drawing and encoding on the computer's graphics card and main process).
+test('the packs of the last faces stay: switching back to a persona records nothing; the oldest go', async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const dir = path.join(dataDir, 'face-frames');
+  fs.rmSync(dir, { recursive: true, force: true });
+  const persona = (i) => ({ ui: { face: 'siren' }, agent: { name: `Persona ${i}` } });
+  const keyFor = (i) => fc.keyOf(fc.recipe(persona(i)));
+  const recorded = async (i) => {
+    await fc.save(keyFor(i), Buffer.from(`pack ${i}`));
+    fs.utimesSync(path.join(dir, `${keyFor(i)}.bin`), 1000 + i, 1000 + i);
+  };
+  await recorded(1);
+  await recorded(2);
+  assert.ok(await fc.cached(persona(1)), 'back to the first persona: still there');
+  assert.strictEqual(String((await fc.frames(persona(1))).data), 'pack 1', 'and served without a recording');
+  for (let i = 3; i <= 9; i++) await recorded(i);
+  assert.strictEqual(await fc.cached(persona(1)), null, 'the oldest of nine went');
+  for (let i = 2; i <= 9; i++) assert.ok(await fc.cached(persona(i)), `persona ${i}`);
+});
+
 test('pack and unpack keep every frame, state by state', () => {
   const frames = { idle: [Buffer.from('a'), Buffer.from('bb')], speaking: [Buffer.from('ccc')] };
   const buf = fc.pack({ fps: 12, size: 240, name: 'Siren', colors: { bg: '#000000' } }, frames);

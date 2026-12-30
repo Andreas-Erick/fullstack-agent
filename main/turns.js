@@ -1,5 +1,6 @@
-// One chat turn for a conversation: main.js wires chat:send, chat:redo, routine runs, the tasks sync and the
-// companion server to `start`, and conv:delete / conv:clear to `deleteConversation` / `clearConversations`.
+// One chat turn for a conversation: main.js wires chat:send, chat:redo and the companion server to `start`,
+// routine runs and the tasks sync to `run` (a turn awaited to its end), and conv:delete / conv:clear to
+// `deleteConversation` / `clearConversations`.
 // The module owns the order of a turn: attachments claimed, the redo gates (main/redo.js), busy from the gates
 // on, the message stored with its running attempt, the reply streamed to the sink, the attempt recorded on a
 // failure (after the sink heard it), the reply stored at the end, and a delete that lands meanwhile honoured.
@@ -63,7 +64,7 @@ function create({ send = () => {}, toWindow = send } = {}) {
 
   // History's delete waits 6 s on its Undo in the window (renderer/js/history.js); the window tells main
   // which one waits (null: undone or done), so closing deletes it before the handoff note picks its
-  // conversation and before the window goes (main.js closeWithHandoff). A minimize changes nothing.
+  // conversation and before the window goes (main/closing.js). A minimize changes nothing.
   let held = null;
   const holdDelete = (id) => {
     held = typeof id === 'string' && id ? id : null;
@@ -313,6 +314,42 @@ function create({ send = () => {}, toWindow = send } = {}) {
     return { result: { conversationId: conv.id }, background };
   }
 
+  // A turn the app starts itself (a routine, the tasks sync), awaited to its end: resolves once, never rejects,
+  // to { ok, text } or { ok: false, error, stopped }, with the conversationId once it is known (a first run
+  // makes one). It ends at the first of: the turn's own end, limitMs (a hung tool, an approval nobody answers)
+  // or the caller's signal; only that last one counts as `stopped`. onTag hears the log tag the turn will run
+  // under, before it starts: routines.js tells a change made by the run's own tools apart by it (stopRun).
+  function run({ conversationId = '', text, display = '', routine = '', auto = '', limitMs, signal = null, onTag = null }) {
+    return new Promise((resolve) => {
+      const requestId = `${auto ? 'tk' : 'rt'}${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+      onTag?.(tagFor(requestId));
+      const abort = () => active.get(requestId)?.abort();
+      let convId = '';
+      let cut = false; // ended from outside, maybe before start() registered the turn: aborted once it has
+      // The first call counts; a promise ignores the ones after it.
+      const done = (r) => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', stop);
+        resolve(r);
+      };
+      const end = (r) => {
+        cut = true;
+        abort();
+        done({ ok: false, ...r, ...(convId ? { conversationId: convId } : {}) });
+      };
+      const stop = () => end({ error: 'Stopped', stopped: true });
+      const timer = setTimeout(() => end({ error: `Stopped after ${Math.round(limitMs / 60000)} minutes.` }), limitMs);
+      if (signal?.aborted) return stop();
+      signal?.addEventListener('abort', stop, { once: true });
+      start({ conversationId, text, requestId, display, routine, auto, onFinish: done })
+        .then((started) => {
+          convId = started.conversationId;
+          if (cut) abort();
+        })
+        .catch((err) => done({ ok: false, error: err.message }));
+    });
+  }
+
   // After a turn: if the agent changed its own source, syntax-check and record it in the history. Only
   // what its tools wrote (`touched`, see selfchange.touchedBy): the repo may be edited by someone else
   // while a turn runs (the developer, another session), and that is never the agent's change to record.
@@ -335,6 +372,7 @@ function create({ send = () => {}, toWindow = send } = {}) {
 
   return {
     start,
+    run,
     abort: (requestId) => active.get(requestId)?.abort(),
     busy,
     // The conversations with a reply still being written (the handoff note counts those as interrupted).

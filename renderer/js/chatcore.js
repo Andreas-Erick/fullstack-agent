@@ -195,6 +195,37 @@ export function stampText(m, agentName, timeText) {
   return [agentName, timeText, modelName(m.model)].filter(Boolean).join(' · ');
 }
 
+// A streamed reply is rendered whole each time (marked, DOMPurify, layout), so a long one costs more per
+// frame as it grows. One pacer per turn view (the desktop's chat.js, the phone's chatview.js): ask(draw)
+// keeps at most one frame pending, and the next waits RENDER_SPACING times the last draw's cost, so a cheap
+// render still runs every frame and an expensive one takes at most about a quarter of the time (the face
+// keeps its frames). cancel() drops a pending one: the final render never waits and isn't drawn over.
+const RENDER_SPACING = 3;
+export function createPacer({ raf = (fn) => requestAnimationFrame(fn), now = () => performance.now(), later = (fn, ms) => setTimeout(fn, ms) } = {}) {
+  let pending = null; // the ask not drawn yet; cancel() forgets it, so its timer or frame does nothing
+  let nextAt = 0;
+  return {
+    ask(draw) {
+      if (pending) return;
+      const mine = (pending = {});
+      const frame = () => raf(() => {
+        if (pending !== mine) return;
+        pending = null;
+        const started = now();
+        draw();
+        const done = now();
+        nextAt = done + RENDER_SPACING * (done - started);
+      });
+      const wait = nextAt - now();
+      if (wait > 0) later(() => pending === mine && frame(), wait);
+      else frame();
+    },
+    cancel() {
+      pending = null;
+    },
+  };
+}
+
 /** The stamp of a stored reply at its own time (desktop and phone); a reply still streaming says "live". */
 export const replyStamp = (m, agentName) => stampText(m || {}, agentName, new Date(m?.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 export const liveStamp = (agentName) => `${agentName} · live`;

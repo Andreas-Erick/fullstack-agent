@@ -81,7 +81,7 @@ test('folder names are compared as Windows compares them: .GIT is .git', () => {
   const files = load('main/files.js');
   for (const p of ['.GIT/hooks/pre-commit', 'Node_Modules/x.js', '.git./config', 'src/.Git /HEAD', String.raw`a\.GIT\config`]) assert.ok(files.hasReservedPart(p, ['.git', 'node_modules']), p);
   for (const p of ['src/gitlab.js', 'main/node_modules_notes.md', '.github/workflows/x.yml']) assert.ok(!files.hasReservedPart(p, ['.git', 'node_modules']), `${p} is fine`);
-  for (const f of ['main/codebase.js', 'main/obsidian.js', 'main/claudecode.js', 'main/github.js']) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /hasReservedPart\(/, `${f} uses it`);
+  for (const f of ['main/codebase.js', 'main/obsidian.js', 'main/claudepermit.js', 'main/github.js']) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /hasReservedPart\(/, `${f} uses it`);
 });
 
 test('a link or junction inside an allowed folder can’t reach outside it', () => {

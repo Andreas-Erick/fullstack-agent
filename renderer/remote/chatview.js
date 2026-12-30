@@ -162,7 +162,7 @@ export function turnView(mine = false) {
   $('#messages').append(wrap);
   updateEmpty();
   scrollDown(mine);
-  return { wrap, bubble, tools };
+  return { wrap, bubble, tools, pacer: chatcore.createPacer() };
 }
 
 // Under a finished reply: copy it (as written, Markdown included).
@@ -187,31 +187,17 @@ async function copyText(text) {
   toast('Copied');
 }
 
-// The reply is rendered whole each time, so a long one costs more as it grows: the next render waits
-// RENDER_SPACING times the last one's cost (cheap ones still run every frame), as the desktop's chat.js.
-const RENDER_SPACING = 3;
-
+// Streamed renders are paced by their own cost (chatcore.createPacer), as on the desktop.
 function renderTurn(turn) {
-  const v = turn.view;
-  if (v.raf || v.renderWait) return;
-  const draw = () => {
-    v.renderWait = 0;
-    v.raf = requestAnimationFrame(() => {
-      v.raf = 0;
-      const started = performance.now();
-      v.bubble.innerHTML = markdown(turn.text);
-      scrollDown();
-      const now = performance.now();
-      v.nextRenderAt = now + RENDER_SPACING * (now - started);
-    });
-  };
-  const wait = Math.max(0, (v.nextRenderAt || 0) - performance.now());
-  if (wait > 0) v.renderWait = setTimeout(draw, wait);
-  else draw();
+  turn.view.pacer.ask(() => {
+    turn.view.bubble.innerHTML = markdown(turn.text);
+    scrollDown();
+  });
 }
 
 // A turn is over (turnstate ended it on its event; a send that failed or a reconnect end it here).
 export function endTurn(turn) {
+  turn.view.pacer.cancel(); // a render still waiting would draw over the final one
   chat.end(turn);
   if (turn.mine && !chat.own) {
     document.body.classList.remove('busy');

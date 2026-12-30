@@ -123,6 +123,11 @@ export const localVoice = {
   // frames meanwhile (perfcore.js faceFpsCap), so the voice gets the graphics card.
   syncBusy() {
     state.voiceWorking = Boolean(this.worker) && (!this.loaded || this.pending.size > 0);
+    // Someone waits for one of them (not a filler made ahead, not the phone's): hud.js holds the loops still.
+    const awaited = this.loaded && [...this.pending.values()].some((job) => !job.quiet && !job.keep);
+    if (awaited === state.voiceAwaited) return;
+    state.voiceAwaited = awaited;
+    emit('voice-awaited');
   },
 
   // Frees the model (the memory section's button, or Balanced performance after a while unused).
@@ -155,7 +160,7 @@ export const localVoice = {
     const v = state.settings.voice;
     const id = ++this.seq;
     const postedAt = performance.now();
-    const job = { quiet, chars: text.length, postedAt, readyAt: this.loaded ? postedAt : 0, begunAt: 0 };
+    const job = { quiet, keep, chars: text.length, postedAt, readyAt: this.loaded ? postedAt : 0, begunAt: 0 };
     const out = await new Promise((done, fail) => {
       Object.assign(job, { done, fail });
       this.pending.set(id, job);

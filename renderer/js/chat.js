@@ -628,43 +628,28 @@ function replyView() {
   body.append(toolsEl, bubble);
   wrap.append(avatarNode('assistant'), body);
   messagesEl().append(wrap);
-  return { wrap, body, bubble, toolsEl, chips: new Map() };
+  return { wrap, body, bubble, toolsEl, chips: new Map(), pacer: chatcore.createPacer() };
 }
 
-// A streamed reply is rendered whole each time (marked, DOMPurify, layout), so a long one costs more per
-// frame as it grows. The next render waits RENDER_SPACING times the last one's cost: a cheap render still
-// runs every frame, an expensive one takes at most about a quarter of the time (the face keeps its frames).
-const RENDER_SPACING = 3;
-
+// Streamed renders are paced by their own cost (chatcore.createPacer).
 function renderActive() {
   const t = chat.own;
-  if (!t || t.view.renderQueued) return;
-  t.view.renderQueued = true;
-  const wait = Math.max(0, (t.view.nextRenderAt || 0) - performance.now());
-  if (wait > 0) setTimeout(() => renderFrame(t), wait);
-  else renderFrame(t);
+  t?.view.pacer.ask(() => renderFrame(t));
 }
 
 function renderFrame(t) {
-  requestAnimationFrame(() => {
-    if (chat.own !== t) return;
-    const v = t.view;
-    v.renderQueued = false;
-    // The Face layout hides the message list: its bubble gets the text when the reply ends ('done', 'error',
-    // 'aborted' render it) or when the layout changes (initReplyCard); only the card, when it shows the text,
-    // renders now (replycard.js frame: read on the card when it isn't spoken or past speakLimit).
-    const { render, decision } = cardState.frame(t, { text: t.text, capped: replySpeech.capped });
-    if (!render) return;
-    const started = performance.now();
-    const html = renderMarkdown(t.text, { wikilinks: 'open' });
-    if (render === 'card') showCard(decision.card, { html });
-    else {
-      v.bubble.innerHTML = html;
-      scrollToBottom();
-    }
-    const now = performance.now();
-    v.nextRenderAt = now + RENDER_SPACING * (now - started);
-  });
+  if (chat.own !== t) return;
+  // The Face layout hides the message list: its bubble gets the text when the reply ends ('done', 'error',
+  // 'aborted' render it) or when the layout changes (initReplyCard); only the card, when it shows the text,
+  // renders now (replycard.js frame: read on the card when it isn't spoken or past speakLimit).
+  const { render, decision } = cardState.frame(t, { text: t.text, capped: replySpeech.capped });
+  if (!render) return;
+  const html = renderMarkdown(t.text, { wikilinks: 'open' });
+  if (render === 'card') showCard(decision.card, { html });
+  else {
+    t.view.bubble.innerHTML = html;
+    scrollToBottom();
+  }
 }
 
 // An event from main (chat:event): turnstate.js decides whose turn it is and keeps the data; here it is drawn.
@@ -858,10 +843,7 @@ function drawOther(step) {
       break;
     case 'text':
     case 'retract':
-      if (t.view.renderQueued) break;
-      t.view.renderQueued = true;
-      requestAnimationFrame(() => {
-        t.view.renderQueued = false;
+      t.view.pacer.ask(() => {
         if (t.outcome !== 'running') return;
         t.view.bubble.innerHTML = renderMarkdown(t.text, { wikilinks: 'open' });
         scrollToBottom();
@@ -882,6 +864,7 @@ function drawOther(step) {
       break;
     case 'done': {
       const m = step.message || { role: 'assistant', content: t.text };
+      t.view.pacer.cancel();
       const b = t.view.bubble;
       b.classList.remove('streaming');
       b.innerHTML = renderMarkdown(m.content || '', { wikilinks: 'open' });
@@ -895,6 +878,7 @@ function drawOther(step) {
     }
     case 'failed':
     case 'stopped':
+      t.view.pacer.cancel();
       t.view.bubble.classList.remove('streaming');
       drawEnded(t, step.type === 'failed' ? chatcore.errorHelp(step.error, { usage: currentUsage(), settings: state.settings }) : null, chat.actions().again);
       refreshList();
@@ -1131,6 +1115,7 @@ function decorateCode(root) {
 // This window's reply is over (turnstate ended it on its event; a send that failed or was refused ends here).
 function finish(turn) {
   clearTimeout(turn?.view?.fillerTimer);
+  turn?.view?.pacer.cancel();
   if (turn && chat.own === turn) chat.end(turn, 'unsent');
   // The filler lines' audio, made in the quiet after a reply (a filler plays only what is ready).
   replySpeech.warm(() => !chat.own && !state.recording);

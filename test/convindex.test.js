@@ -120,8 +120,10 @@ test('an index from before lastOwnAt is summarized again once, and saved as vers
   const list = await store.listConversations();
   assert.strictEqual(list.find((x) => x.id === c.id).lastOwnAt, 1234);
   assert.deepStrictEqual(list.find((x) => x.id === 'csealed1'), unreadable, 'a file that can’t be read keeps its saved entry');
-  await wait(700);
-  const saved = JSON.parse(fs.readFileSync(path.join(convDir, 'index.json'), 'utf8'));
+  // The index is saved a moment later: when it lands depends on how busy the computer is.
+  const read = () => JSON.parse(fs.readFileSync(path.join(convDir, 'index.json'), 'utf8'));
+  for (let i = 0; i < 100 && read().version !== 2; i++) await wait(100);
+  const saved = read();
   assert.strictEqual(saved.version, 2);
   assert.ok(saved.items.some((x) => x.id === 'csealed1'));
   assert.strictEqual(saved.items.find((x) => x.id === c.id).lastOwnAt, 1234);

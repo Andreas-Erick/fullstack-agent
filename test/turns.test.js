@@ -325,18 +325,6 @@ test('a delete waiting on its Undo is held in main and settled once, before clos
   assert.deepStrictEqual(h.trace.filter((e) => e[0] === 'delete'), []);
 });
 
-test('closing settles the held delete before the note picks its conversation and before the window goes', () => {
-  const fs = require('fs');
-  const src = fs.readFileSync(require('path').join(__dirname, '..', 'main', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
-  const close = src.slice(src.indexOf('async function closeWithHandoff'));
-  const body = close.slice(0, close.indexOf('\n}'));
-  const settle = body.indexOf('await turns.settleHeldDelete()');
-  assert.ok(settle > 0, 'settled in closeWithHandoff');
-  assert.ok(settle < body.indexOf('handoff.write('), 'before the note');
-  assert.ok(settle < body.indexOf('win.close()'), 'before the close, also with the note off');
-  assert.match(src, /handle\('conv:holdDelete', \(id\) => turns\.holdDelete\(id\)\)/);
-});
-
 test('Try again after a stop names the cut-off call as cut off, never as done', async () => {
   const attempt = { outcome: 'stopped', at: 1, output: true, tools: [{ name: 'calendar_add_event', ok: true, brief: 'Dentist' }, { name: 'github_push', ok: null, brief: 'main' }] };
   const h = harness({ convs: [{ id: 'cn', title: 'Push', messages: [userMsg('u1', 'push and add', { attempt })] }] });
@@ -391,9 +379,122 @@ test('every log line of the turn runs under its tag, the one routines are told (
   await flush();
   assert.strictEqual(tagFor('rt1700000000abcdef'), 'abcdef');
   assert.deepStrictEqual(h.log.contexts.at(-1), { turn: 'abcdef', conv: r.conversationId.slice(-6) });
-  const fs = require('fs');
-  const main = fs.readFileSync(require('path').join(__dirname, '..', 'main', 'main.js'), 'utf8');
-  assert.ok(main.includes('onTurn?.(tagFor(requestId));'), 'startRoutines reports the same tag');
+});
+
+// ---- run: a turn the app starts itself (a routine, the tasks sync), awaited to its end
+
+// A brain that answers only when stopped, as the Claude Code path does (an AbortError).
+function hanging(h) {
+  const seen = { signals: [] };
+  seen.running = new Promise((started) => {
+    h.llm.runTurn = ({ signal }) =>
+      new Promise((_, reject) => {
+        seen.signals.push(signal);
+        const stop = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        if (signal.aborted) stop();
+        else signal.addEventListener('abort', stop, { once: true });
+        started();
+      });
+  });
+  return seen;
+}
+// Holds store.getSettings (start's first await): the turn isn't registered yet.
+function heldStart(h) {
+  const g = gate();
+  const real = h.store.getSettings;
+  h.store.getSettings = async () => (await g.p, real());
+  return g;
+}
+
+test('run: resolves with the reply and its conversation, and tells the tag the turn runs under before it starts', async () => {
+  const h = harness();
+  const heard = [];
+  const r = await h.turns.run({ text: 'Brief me', display: '⏰ Briefing', routine: 'r1', limitMs: 60000, onTag: (tag) => heard.push([tag, h.trace.length]) });
+  assert.deepStrictEqual(r, { ok: true, text: 'Sure.', conversationId: 'c1' });
+  assert.strictEqual(heard.length, 1);
+  assert.strictEqual(heard[0][1], 0, 'before anything of the turn happened');
+  assert.deepStrictEqual(h.log.contexts.at(-1), { turn: heard[0][0], conv: 'c1' });
+  const msg = h.stored('c1').messages[0];
+  assert.deepStrictEqual([msg.display, msg.routine], ['⏰ Briefing', 'r1']);
+  const again = await h.turns.run({ conversationId: 'c1', text: 'Sync', auto: 'tasks', limitMs: 60000 });
+  assert.strictEqual(again.conversationId, 'c1', 'in the conversation it is given');
+  assert.strictEqual(h.stored('c1').messages[2].auto, 'tasks');
+});
+
+test('run: a turn that fails, or that never starts, resolves with the reason', async () => {
+  const h = harness();
+  h.llm.runTurn = async () => {
+    throw new Error('LLM error 429');
+  };
+  assert.deepStrictEqual(await h.turns.run({ text: 'x', auto: 'tasks', limitMs: 60000 }), { ok: false, error: 'LLM error 429', conversationId: 'c1' });
+  h.store.createConversation = async () => {
+    throw new Error('disk full');
+  };
+  assert.deepStrictEqual(await h.turns.run({ text: 'x', auto: 'tasks', limitMs: 60000 }), { ok: false, error: 'disk full' });
+});
+
+test('run: the time limit stops the turn and says so; it isn’t a stop, and the conversation is kept', async (t) => {
+  const h = harness();
+  const brain = hanging(h);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const run = h.turns.run({ text: 'x', auto: 'tasks', limitMs: 5 * 60000 });
+  await brain.running;
+  await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(5 * 60000 - 1);
+  assert.strictEqual(brain.signals[0].aborted, false, 'not a moment early');
+  t.mock.timers.tick(1);
+  assert.deepStrictEqual(await run, { ok: false, error: 'Stopped after 5 minutes.', conversationId: 'c1' });
+  assert.strictEqual(brain.signals[0].aborted, true);
+});
+
+test('run: a stop mid-reply aborts the turn; what the turn reports afterwards changes nothing', async () => {
+  const h = harness();
+  const answer = gate();
+  const running = gate();
+  let signal = null;
+  h.llm.runTurn = async (o) => ((signal = o.signal), running.open(), await answer.p, { text: 'Too late', model: 'm' });
+  const ctl = new AbortController();
+  const run = h.turns.run({ text: 'x', routine: 'r1', limitMs: 60000, signal: ctl.signal });
+  await running.p;
+  await flush();
+  ctl.abort();
+  assert.deepStrictEqual(await run, { ok: false, error: 'Stopped', stopped: true, conversationId: 'c1' });
+  assert.strictEqual(signal.aborted, true);
+  answer.open();
+  await flush();
+  assert.strictEqual(h.turns.busy('c1'), false);
+  assert.strictEqual((await run).stopped, true, 'the first outcome stands');
+});
+
+test('run: a signal that was already stopped starts nothing', async () => {
+  const h = harness();
+  assert.deepStrictEqual(await h.turns.run({ text: 'x', routine: 'r1', limitMs: 60000, signal: AbortSignal.abort() }), { ok: false, error: 'Stopped', stopped: true });
+  await flush();
+  assert.deepStrictEqual(h.trace, []);
+});
+
+// Before start() registers the turn there is nothing to abort yet: the turn ran on after "Stopped" (the tasks
+// sync's own copy of this never looked again).
+test('run: a stop or the time limit while the turn is still being set up stops it once it is registered', async (t) => {
+  for (const how of ['stop', 'limit']) {
+    const h = harness();
+    const brain = hanging(h);
+    const held = heldStart(h);
+    const ctl = new AbortController();
+    if (how === 'limit') t.mock.timers.enable({ apis: ['setTimeout'] });
+    const run = h.turns.run({ text: 'x', auto: 'tasks', limitMs: 5 * 60000, signal: ctl.signal });
+    if (how === 'stop') ctl.abort();
+    else t.mock.timers.tick(5 * 60000);
+    const r = await run;
+    t.mock.timers.reset();
+    assert.strictEqual(r.error, how === 'stop' ? 'Stopped' : 'Stopped after 5 minutes.');
+    assert.strictEqual(Boolean(r.stopped), how === 'stop');
+    held.open();
+    await brain.running;
+    await flush();
+    assert.strictEqual(brain.signals[0].aborted, true, how);
+    assert.strictEqual(h.turns.busy('c1'), false, `${how}: nothing left running`);
+  }
 });
 
 // Which fields a Claude session keeps (and that a rolled-over one keeps none to resume) is claudesession.js's

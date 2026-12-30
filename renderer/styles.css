@@ -90,12 +90,13 @@ body.perf-lite *, body.perf-lite *::before, body.perf-lite *::after { backdrop-f
 /* Without the blur, see-through panels would show the text behind them: make them nearly opaque. */
 body.perf-lite { --glass: rgba(var(--surface), 0.96); --glass-strong: rgba(var(--surface), 0.97); }
 body.perf-lite :is(.face-caption:not(:empty), #view-chat.layout-face .chat-header) { background: rgba(var(--bg-rgb), 0.88); }
-body.fx-rest *, body.fx-rest *::before, body.fx-rest *::after { animation-play-state: paused !important; }
+/* fx-yield: the same pause for a moment, while the user waits for the offline voice (js/hud.js yieldToVoice). */
+body:is(.fx-rest, .fx-yield) *, body:is(.fx-rest, .fx-yield) *::before, body:is(.fx-rest, .fx-yield) *::after { animation-play-state: paused !important; }
 /* Loops rest; entrances (one-off animations, most of them from opacity 0) run to their end. Paused, an
    entrance held its first frame, so a reply, notice or view that arrived in the background stayed
    invisible until the window got focus; turned off (animation: none) they would all replay when it
    does. A new entrance belongs here (js/hud.js CASCADE is covered by .hud-cascade *). */
-body.fx-rest :is(.view, .msg, .toast, .scroll-latest, .conv-panel, .ob-card, .empty-state h1, .gs-card, .note-item.landed, .dump-saved, .dump-area.fresh, .dump-layer, .world-room, .arch-panel, .hud-readout), body.fx-rest .hud-cascade * { animation-play-state: running !important; }
+body:is(.fx-rest, .fx-yield) :is(.view, .msg, .toast, .scroll-latest, .conv-panel, .ob-card, .empty-state h1, .gs-card, .note-item.landed, .dump-saved, .dump-area.fresh, .dump-layer, .world-room, .arch-panel, .hud-readout), body:is(.fx-rest, .fx-yield) .hud-cascade * { animation-play-state: running !important; }
 
 /* Three zones: who (brand + state) on the left, the HUD clock in the middle, tools and connections on the right. */
 .titlebar {
