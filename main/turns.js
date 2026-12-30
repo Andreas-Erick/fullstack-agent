@@ -64,7 +64,7 @@ function create({ send = () => {}, toWindow = send } = {}) {
 
   // History's delete waits 6 s on its Undo in the window (renderer/js/history.js); the window tells main
   // which one waits (null: undone or done), so closing deletes it before the handoff note picks its
-  // conversation and before the window goes (main.js closeWithHandoff). A minimize changes nothing.
+  // conversation and before the window goes (main/closing.js). A minimize changes nothing.
   let held = null;
   const holdDelete = (id) => {
     held = typeof id === 'string' && id ? id : null;

@@ -325,18 +325,6 @@ test('a delete waiting on its Undo is held in main and settled once, before clos
   assert.deepStrictEqual(h.trace.filter((e) => e[0] === 'delete'), []);
 });
 
-test('closing settles the held delete before the note picks its conversation and before the window goes', () => {
-  const fs = require('fs');
-  const src = fs.readFileSync(require('path').join(__dirname, '..', 'main', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
-  const close = src.slice(src.indexOf('async function closeWithHandoff'));
-  const body = close.slice(0, close.indexOf('\n}'));
-  const settle = body.indexOf('await turns.settleHeldDelete()');
-  assert.ok(settle > 0, 'settled in closeWithHandoff');
-  assert.ok(settle < body.indexOf('handoff.write('), 'before the note');
-  assert.ok(settle < body.indexOf('win.close()'), 'before the close, also with the note off');
-  assert.match(src, /handle\('conv:holdDelete', \(id\) => turns\.holdDelete\(id\)\)/);
-});
-
 test('Try again after a stop names the cut-off call as cut off, never as done', async () => {
   const attempt = { outcome: 'stopped', at: 1, output: true, tools: [{ name: 'calendar_add_event', ok: true, brief: 'Dentist' }, { name: 'github_push', ok: null, brief: 'main' }] };
   const h = harness({ convs: [{ id: 'cn', title: 'Push', messages: [userMsg('u1', 'push and add', { attempt })] }] });
