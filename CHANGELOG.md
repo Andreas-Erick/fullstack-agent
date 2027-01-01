@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.7.33 — 2027-01-01
 
 - **The phone keeps its connection while you talk**: every message, and every change on the computer, made the phone drop its live connection for a second or more, in the middle of the reply. A reply that finished in that moment was shown late and never read aloud. This affected every phone and tablet since 2.7.13; the phone gets the fix from the computer, without a new app.
 - **An event the phone can't show no longer counts as a lost connection**: it says that something went wrong, and the connection stays.
