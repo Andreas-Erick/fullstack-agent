@@ -393,7 +393,10 @@ async function run() {
           await companion.stop();
           await until(sc, `!document.querySelector('#conn')?.classList.contains('ok')`, 10000);
           await sc.executeJavaScript(`document.querySelector('#input').value = 'Add the dentist'; document.querySelector('#composer').requestSubmit()`, true);
-          const kept = `${copies} === ${delivered + 1} && document.querySelectorAll('#messages .act.retry').length >= 1 && [...document.querySelectorAll('#messages .msg.user')].at(-1).innerText.trim() === 'Add the dentist'`;
+          // Its own Try again, under the last message: the older failure's is there already, and waiting only for
+          // that let the server come back while this message was still being sent (and then it got through).
+          const last = `[...document.querySelectorAll('#messages .msg.user')].at(-1)`;
+          const kept = `${copies} === ${delivered + 1} && ${last}.innerText.trim() === 'Add the dentist' && !!${last}.nextElementSibling?.querySelector('.act.retry')`;
           if (!(await until(sc, kept, 5000))) problems.push(`${repeatLabel}: no failed copy with Try again`);
           await sc.executeJavaScript(`document.querySelector('#messages').append(Object.assign(document.createElement('div'), { id: 'sentinel' }))`, true);
           await companion.apply({ remote: { enabled: true, lan: false, port, shareData: true } });
