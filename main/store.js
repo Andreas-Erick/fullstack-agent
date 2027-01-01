@@ -195,7 +195,7 @@ const DEFAULTS = {
     accessTeam: '', // Cloudflare Access team (myteam or myteam.cloudflareaccess.com); with accessAud, every tunnel request must be signed in
     accessAud: '', // the Access application's AUD tag
     cloudflaredPath: '', // empty = find cloudflared on PATH
-    shareData: true, // paired devices also see notes, memories, learning and the Inner World (companiondata.js; user-only)
+    shareData: true, // paired devices also see notes, memories and the Inner World (companiondata.js; user-only)
   },
   // VoiceStudio and FreeLLMAPI are separate apps; Nexus starts the ones its settings use (helperapps.js).
   // Only the user changes these (never in tools.js SETTABLE: the paths are programs Nexus runs).
@@ -226,7 +226,7 @@ const DEFAULTS = {
   agentWindow: {
     enabled: true,
   },
-  // Learning support (main/learning.js). Language practice switches speech recognition and the voice to
+  // Language practice (main/tools/practice.js, renderer/js/practice.js) switches speech recognition and the voice to
   // the target language (renderer/js/voice.js); the agent turns it on and off with language_practice.
   learning: {
     practiceLanguage: '', // ISO code of the language being practiced; empty = off

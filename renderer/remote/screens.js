@@ -1,5 +1,5 @@
-// The phone's screens beyond the chat (renderer/remote/app.js shows them): Today, Learn,
-// Memory, Notes, Inner World, Architecture, Skills & routines, and the "More" menu. The data comes from
+// The phone's screens beyond the chat (renderer/remote/app.js shows them): Today,
+// Memory, Notes, Inner World, Skills & routines, and the "More" menu. The data comes from
 // the computer (main/companiondata.js, /api/data/*): read-only. The page's
 // CSP allows no inline styles, so dynamic values go through CSSOM (style.setProperty).
 let ctx = null; // { api, el, icon, markdown, toast, send, prefill, showView, AuthError, state, syncBack }
@@ -8,14 +8,13 @@ export function initScreens(c) {
   ctx = c;
 }
 
-export const TITLES = { today: 'Today', learn: 'Learning', memory: 'Memory', notes: 'Notes', world: 'Inner World', arch: 'Architecture', skills: 'Skills & routines', more: 'More' };
+export const TITLES = { today: 'Today', memory: 'Memory', notes: 'Notes', world: 'Inner World', skills: 'Skills & routines', more: 'More' };
 
 // The "More" menu: every screen that isn't a tab, with what it shows (Notes is a tab).
 const MORE = [
   ['sched', 'calendar', 'Schedule', 'Your week, from Schedule.md'],
   ['memory', 'brain', 'Memory', 'What she remembers about you, and her stream of observations'],
   ['world', 'world', 'Inner World', 'The village where your personas live'],
-  ['arch', 'arch', 'Architecture', 'How she is built: a map of her own code, to explore and learn from'],
   ['skills', 'spark', 'Skills & routines', 'Ready-made workflows to run, and what runs on a schedule'],
 ];
 
@@ -41,7 +40,6 @@ export async function render(view, box, { quiet = false } = {}) {
   const seq = ++renderSeq;
   if (!quiet) {
     stopWorld();
-    stopArch();
     noteOpen = false;
     backHandler = null;
     box.replaceChildren(el('div', { class: 'panel-loading muted' }, 'Loading…'));
@@ -76,14 +74,13 @@ export async function render(view, box, { quiet = false } = {}) {
   }
 }
 
-const SCREENS = { today, learn, memory, notes, world, arch, skills, more };
+const SCREENS = { today, memory, notes, world, skills, more };
 
-// The panel was left (the chat or the schedule shown): the village, its room and the architecture map
+// The panel was left (the chat or the schedule shown): the village, and its room
 // stop drawing. Their canvases stay in the hidden panel, so their own isConnected check never fires;
 // showing the screen again renders it afresh, which starts them again.
 export function stopLive() {
   stopWorld();
-  stopArch();
 }
 
 /**
@@ -98,7 +95,7 @@ export function busy(view) {
   return [...(panel?.querySelectorAll('input.search') || [])].some((i) => i.value.trim());
 }
 
-// Open <details> (topics, memories) by their summary's text, so a refresh doesn't fold them up again.
+// Open <details> (memories) by their summary's text, so a refresh doesn't fold them up again.
 const openSections = (box) => new Set([...box.querySelectorAll('details[open] > summary')].map((s) => s.textContent));
 function reopen(box, open) {
   if (!open.size) return;
@@ -122,7 +119,6 @@ const chip = (text, cls = '') => ctx.el('span', { class: `chip ${cls}` }, text);
 // A script's own words for a failure (for a report), folded away under the plain sentence.
 const details = (err) => ctx.el('details', { class: 'err-details' }, ctx.el('summary', {}, 'Details'), ctx.el('pre', {}, String(err?.message || err || 'Error')));
 const ask = (label, message) => ctx.el('button', { class: 'btn ghost small', type: 'button', onclick: () => (ctx.showView('chat'), ctx.send(message)) }, label);
-const pct = (node, v) => (node.style.setProperty('--p', `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`), node);
 const timeOf = (s) => new Date(s).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // --------------------------------------------------------------- Today
@@ -132,9 +128,7 @@ async function today() {
   const now = new Date();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
   const upcoming = d.events.filter((e) => e.allDay || new Date(e.end) > now);
-  const vocab = (d.decks || []).map((x) => ({ language: x.language, due: (x.dueCount || 0) + (x.newCount || 0) })).filter((x) => x.due);
-  const words = vocab.reduce((n, x) => n + x.due, 0);
-  // At a glance: three tiles, each opening where that number lives (one with nowhere to go is only a number).
+  // At a glance: two tiles, each opening where that number lives (one with nowhere to go is only a number).
   const glance = (ico, value, label, view, cls) => (view
     ? el('button', { class: `glance ${cls}`, type: 'button', onclick: () => ctx.showView(view) }, ctx.icon(ico), el('b', {}, value), el('small', {}, label))
     : el('div', { class: `glance ${cls}` }, ctx.icon(ico), el('b', {}, value), el('small', {}, label)));
@@ -143,15 +137,12 @@ async function today() {
     el('div', { class: 'glance-row' },
       glance('calendar', String(upcoming.length), upcoming.length === 1 ? 'event left' : 'events left', ctx.state.calendar ? 'sched' : null, 't1'),
       glance('note', String(d.notesToday || 0), d.notesToday === 1 ? 'note today' : 'notes today', 'notes', 't2'),
-      glance('learn', String(words), words === 1 ? 'word to review' : 'words to review', 'learn', 't3'),
     ),
   ];
   if (d.handoff) {
     out.push(card('Where we left off', el('p', {}, el('b', {}, d.handoff.topic)), d.handoff.summary ? el('p', { class: 'muted' }, d.handoff.summary) : null, ...(d.handoff.nextSteps || []).map((s) => el('div', { class: 'li' }, '→ ', s)), el('div', { class: 'row' }, ask('Continue', 'Let’s continue where we left off.'))));
   }
   out.push(card('Schedule', ...(upcoming.length ? upcoming.map((e) => el('div', { class: 'today-ev' }, el('b', {}, e.allDay ? 'all day' : timeOf(e.start)), el('span', {}, e.title, e.location ? el('small', {}, ` · ${e.location}`) : null))) : [el('p', { class: 'muted' }, d.events.length ? 'Nothing more today.' : 'Nothing scheduled today.')])));
-  if (vocab.length) out.push(card('Vocabulary to review', ...vocab.map((x) => el('button', { class: 'study-row', type: 'button', onclick: () => (ctx.showView('chat'), ctx.send(`Let’s review my ${x.language} vocabulary.`)) }, el('span', { class: 'what' }, el('b', {}, x.language), el('small', {}, `${x.due} to review`)), el('span', { class: 'go' }, 'Review ›')))));
-  if (d.shaky.length) out.push(card('Still shaky', ...d.shaky.map((s) => el('div', { class: 'li' }, el('b', {}, `${s.topic}: `), s.text)), el('div', { class: 'row' }, ask('Go over them', 'Help me go over what is still shaky in what I am learning.'))));
   const priorities = filledSections(d.priorities || '');
   if (priorities) out.push(card('Active priorities', el('div', { class: 'md' }, ...htmlOf(markdown(priorities)))));
   else if (d.priorities) out.push(card('Active priorities', el('p', { class: 'muted' }, 'Nothing set yet.'), el('div', { class: 'row' }, ask('Set my priorities', 'Help me set my active priorities.'))));
@@ -185,37 +176,6 @@ function htmlOf(html) {
   return [...t.content.childNodes];
 }
 
-
-// --------------------------------------------------------------- Learn
-async function learn() {
-  const { el, api } = ctx;
-  const d = await api('/api/data/learn');
-  const out = [];
-  if (d.decks.length) {
-    out.push(card('Vocabulary', ...d.decks.map((x) => el('div', { class: 'deck' },
-      el('div', {}, el('b', {}, x.language), el('small', {}, `${x.total} cards · ${x.mature} known`)),
-      pct(el('div', { class: 'bar' }, el('i')), x.total ? x.mature / x.total : 0),
-      x.dueCount || x.newCount ? ask(`Review ${x.dueCount + x.newCount}`, `Let’s review my ${x.language} vocabulary.`) : chip('all done', 'ok'),
-    ))));
-  }
-  if (d.topics.length) {
-    out.push(...d.topics.map((t) => {
-      const det = el('details', { class: 'topic' },
-        el('summary', {}, el('b', {}, t.topic), el('span', { class: 'chips' }, chip(`${t.understood.length} understood`, 'ok'), t.shaky.length ? chip(`${t.shaky.length} shaky`, 'warn') : null, t.questions.length ? chip(`${t.questions.length} open`) : null)),
-        section('Understood', t.understood),
-        section('Shaky', t.shaky),
-        section('Misconceptions', t.misconceptions),
-        section('Open questions', t.questions),
-        el('div', { class: 'row' }, ask('Study this', `Let’s study ${t.topic}.`), ask('Quiz me', `/teach-back ${t.topic}`)),
-      );
-      return det;
-    }));
-  }
-  if (!out.length) return empty('Nothing tracked yet. Learn something with her and she keeps track of what you understood.', ask('Let’s study', 'Let’s study.'), 'learn');
-  return out;
-}
-
-const section = (title, items) => (items?.length ? ctx.el('div', { class: 'sec' }, ctx.el('small', {}, title), ...items.map((x) => ctx.el('div', { class: 'li' }, x))) : '');
 
 // --------------------------------------------------------------- Memory
 async function memory() {
@@ -613,265 +573,6 @@ async function world() {
   worldLoop.raf = requestAnimationFrame(tick);
 
   showPlace(info, d, null, nav);
-  return [wrap, info];
-}
-
-// --------------------------------------------------------------- Architecture
-// The same map as the desktop's Architecture view (renderer/js/archdraw.js draws it; the model comes
-// from the computer, /api/data/arch): drag to move, pinch to zoom, tap a box for what it is and what it
-// talks to, double tap to dive in. Below the map: the part you tapped, or how to read the map and the
-// design principles behind it.
-let archLoop = null;
-function stopArch() {
-  if (archLoop) cancelAnimationFrame(archLoop.raf);
-  archLoop?.off?.();
-  archLoop = null;
-}
-
-async function arch() {
-  const { el, icon } = ctx;
-  const [m, draw] = await Promise.all([ctx.api('/api/data/arch'), import('/js/archdraw.js')]);
-  const { createArchScene, hexToTriplet, KINDS, LEVEL, KIND_LABEL } = draw;
-  const scene = createArchScene();
-  const css = getComputedStyle(document.documentElement);
-  const c = (name) => hexToTriplet(css.getPropertyValue(name));
-  scene.setColors({ c1: c('--accent'), c2: c('--accent2'), c3: c('--danger'), ok: c('--ok'), warn: c('--warn'), err: c('--danger'), text: c('--text'), surface: c('--surface'), bg: c('--bg'), display: 'system-ui, sans-serif', body: 'system-ui, sans-serif', mono: 'ui-monospace, "SF Mono", "Roboto Mono", monospace' });
-  const fx = document.body.classList.contains('fx-hud') ? 'hud' : document.body.classList.contains('fx-subtle') ? 'subtle' : 'off';
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const animated = fx === 'hud' && !still;
-  scene.setFx(fx);
-  scene.setAnimated(animated);
-  scene.setTop(8);
-  scene.load(m);
-
-  const canvas = el('canvas', { class: 'arch-canvas', 'aria-label': 'Architecture map: drag to move, pinch to zoom, tap a part for details' });
-  const crumbs = el('div', { class: 'arch-crumbs' });
-  const fitBtn = el('button', { class: 'arch-tool', type: 'button', 'aria-label': 'Show everything', title: 'Show everything' }, icon('fit'));
-  const learnBtn = el('button', { class: 'arch-tool', type: 'button', 'aria-label': 'How to read this map', title: 'How to read this map' }, icon('learn'));
-  const wrap = el('div', { class: 'arch-wrap' }, canvas, el('div', { class: 'arch-tools' }, learnBtn, fitBtn), crumbs);
-  const info = el('div', { class: 'arch-info' });
-  const g = canvas.getContext('2d');
-  const size = { w: 0, h: 0, dpr: 1 };
-  let dirty = true;
-  let lastDraw = 0;
-  let lastCrumbs = '';
-  const redraw = () => (dirty = true);
-  const resize = () => {
-    const r = canvas.getBoundingClientRect();
-    if (!r.width || !r.height) return false;
-    size.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    size.w = r.width;
-    size.h = r.height;
-    canvas.width = Math.round(r.width * size.dpr);
-    canvas.height = Math.round(r.height * size.dpr);
-    const first = !scene.size.w;
-    scene.setSize(r.width, r.height);
-    if (first) scene.fitAll(false);
-    redraw();
-    return true;
-  };
-  const drawCrumbs = () => {
-    const path = scene.focusPath();
-    const sig = path.map((n) => n.id).join('>');
-    if (sig === lastCrumbs) return;
-    lastCrumbs = sig;
-    // The name in its own span: the button stays unclipped, so its touch area can reach past it (styles.css).
-    crumbs.replaceChildren(el('button', { type: 'button', onclick: () => home() }, el('span', {}, ctx.state.name)), ...path.flatMap((n) => [el('span', { class: 'sep' }, '›'), el('button', { type: 'button', title: LEVEL[n.level], onclick: () => dive(n) }, el('span', {}, n.name))]));
-  };
-  const tick = (t) => {
-    if (!canvas.isConnected) return stopArch();
-    try {
-      if (!size.w && !resize()) {
-        archLoop.raf = requestAnimationFrame(tick);
-        return;
-      }
-      const due = scene.moving || dirty || (animated && t - lastDraw >= 29);
-      if (due) {
-        lastDraw = t;
-        dirty = false;
-        g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-        scene.render(g, t);
-        drawCrumbs();
-      }
-    } catch (err) {
-      stopArch();
-      info.replaceChildren(empty('The map couldn’t be drawn on this device.', details(err)));
-      return;
-    }
-    archLoop.raf = requestAnimationFrame(tick);
-  };
-
-  // Moving around: fit, dive into a part, the overview card.
-  const fly = (b, pad) => (scene.flyTo(b, !still, pad), redraw());
-  const dive = (n) => {
-    scene.selected = n;
-    fly(n, n.level === 'file' ? 40 : 20);
-    showArchNode(n);
-  };
-  const home = () => {
-    scene.selected = null;
-    scene.fitAll(!still);
-    redraw();
-    showArchHome();
-  };
-  const chipTo = (n, text) => el('button', { class: 'chip arch-chip', type: 'button', title: n.about || '', onclick: () => dive(n) }, text || n.name);
-
-  function showArchHome() {
-    const s = m.stats;
-    const built = m.builtAt ? new Date(m.builtAt).toLocaleString() : '';
-    info.replaceChildren(
-      card(`${ctx.state.name}’s architecture`,
-        el('p', { class: 'muted' }, `${s.containers} containers · ${s.components} components · ${s.files} files · ${s.lines.toLocaleString()} lines · ${s.connections} connections${built ? ` · built ${built}` : ''}${m.stale ? ' · the code changed since (rebuild on the computer)' : ''}`),
-        el('p', {}, 'Pinch to zoom in and the parts open up: containers, then their components, then the files and what is in them. Drag to move, tap a box for what it does and what it talks to, double tap to dive in.'),
-        el('div', { class: 'row' }, ask('Explain the big picture', 'Walk me through your own architecture at the top level: the containers, why they are separate, and the one idea each of them embodies.')),
-      ),
-      learnCard(),
-    );
-  }
-
-  function learnCard() {
-    return card('Reading this map',
-      el('p', {}, 'It follows the C4 model: software at four zoom levels. Each level answers a different question.'),
-      el('ol', { class: 'arch-c4' },
-        el('li', {}, el('b', {}, 'Context'), ' — who uses the system and which outside systems it depends on.'),
-        el('li', {}, el('b', {}, 'Containers'), ' — the things that run separately: processes, apps, windows, servers. Their boundaries are where security and protocols matter.'),
-        el('li', {}, el('b', {}, 'Components'), ' — groups of modules with one responsibility inside a container.'),
-        el('li', {}, el('b', {}, 'Code'), ' — the files and the functions in them. Bold names are a module’s public interface.'),
-      ),
-      el('div', { class: 'arch-kinds' }, ...Object.entries(KINDS).map(([, v]) => el('div', { class: 'arch-kindrow' }, el('b', {}, v.label), el('span', { class: 'muted' }, v.what)))),
-      el('h4', {}, 'Principles in this design'),
-      ...(m.principles || []).map((p) =>
-        el('details', { class: 'mem' },
-          el('summary', {}, el('b', {}, p.title)),
-          el('p', {}, p.idea),
-          el('p', { class: 'muted' }, el('b', {}, 'Why: '), p.why),
-          el('p', { class: 'muted' }, el('b', {}, 'In your projects: '), p.apply),
-          el('div', { class: 'row' }, ...p.where.map((id) => scene.byId.get(id)).filter(Boolean).map((n) => chipTo(n))),
-        ),
-      ),
-      el('div', { class: 'row' }, ask('Quiz me', 'Quiz me on your own architecture, one question at a time: which part does what, why a boundary is where it is, what would break if a rule were removed. Start easy and adapt to my answers.'), ask('Design mine', 'Help me design the architecture of a project of mine, using the principles in your own design as examples. Start by asking me what I want to build, then sketch containers, components and their connections with me.')),
-    );
-  }
-
-  function showArchNode(n) {
-    const path = scene.ancestors(n);
-    const conn = scene.connections(n);
-    const link = (x) => el('button', { class: 'arch-conn', type: 'button', onclick: () => dive(x.peer) }, el('span', {}, x.peer.name), el('small', {}, `${KINDS[x.kind]?.label || x.kind}${x.count > 1 ? ` ×${x.count}` : ''}`));
-    const outs = conn.filter((x) => x.dir === 'out').map(link);
-    const ins = conn.filter((x) => x.dir === 'in').map(link);
-    const children = scene.kids.get(n.id) || [];
-    const counts = scene.counts(n);
-    const links = conn.slice(0, 8).map((x) => `${x.dir === 'out' ? '→' : '←'} ${x.peer.name} (${KINDS[x.kind]?.label})`).join(', ');
-    const explain = `Teach me how the ${n.path ? `file ${n.path}` : `${LEVEL[n.level].toLowerCase()} “${n.name}”`} in your own architecture works: what it is responsible for, how it talks to the rest${links ? ` (${links})` : ''}, and the design principle behind it that I could reuse in my own projects. Keep it concrete.`;
-    info.replaceChildren(...[
-      card(`${KIND_LABEL[n.kind]}${n.level === 'container' ? ' · C4 level 2' : n.level === 'component' ? ' · C4 level 3' : ' · C4 level 4'}`,
-        el('h2', { class: 'arch-name' }, n.name),
-        path.length ? el('div', { class: 'row arch-path' }, ...path.flatMap((p, i) => [i ? el('span', { class: 'muted' }, '›') : null, chipTo(p)])) : null,
-        n.path && !n.path.startsWith('virtual/') ? el('code', { class: 'arch-file' }, n.path) : null,
-        n.tech ? el('small', { class: 'muted' }, n.tech) : null,
-        n.auto ? el('p', { class: 'muted' }, 'Found by the last rebuild; no description yet.') : null,
-        el('p', {}, n.about || 'No description yet.'),
-        n.lesson ? el('div', { class: 'arch-lesson' }, el('b', {}, '💡 Design note'), el('p', {}, n.lesson)) : null,
-        n.level !== 'file' && children.length ? el('p', { class: 'muted' }, [[counts.comps, 'components'], [counts.files, 'files'], [counts.lines, 'lines']].filter(([v]) => v).map(([v, l]) => `${v.toLocaleString()} ${l}`).join(' · ')) : null,
-        el('div', { class: 'row' }, el('button', { class: 'btn primary small', type: 'button', onclick: () => (ctx.showView('chat'), ctx.send(explain)) }, '💬 Explain this to me'), el('button', { class: 'btn small', type: 'button', onclick: () => dive(n) }, '⤢ Zoom here')),
-      ),
-      outs.length ? card('Talks to', ...outs) : null,
-      ins.length ? card('Used by', ...ins) : null,
-      children.length ? card(n.level === 'container' ? 'Components' : 'Files', el('div', { class: 'row' }, ...children.map((k) => chipTo(k)))) : null,
-      n.symbols?.length ? card(`Inside (${n.symbols.length})`, el('ul', { class: 'arch-syms' }, ...n.symbols.slice(0, 40).map((s) => el('li', { class: s.exported ? 'pub' : '' }, el('span', { class: 'k' }, String(s.kind).replace('export ', '')), el('span', { class: 'n' }, s.name), el('span', { class: 'l' }, String(s.line))))), n.symbols.length > 40 ? el('p', { class: 'muted' }, `and ${n.symbols.length - 40} more`) : null) : null,
-      el('button', { class: 'btn ghost small', type: 'button', onclick: home }, '‹ The whole map'),
-    ].filter(Boolean));
-  }
-
-  // Touch and mouse: one finger drags (and glides on), two pinch around their midpoint, a tap picks a
-  // box, a double tap dives in; a mouse wheel (DeX, a tablet keyboard with a trackpad) zooms.
-  const pts = new Map();
-  let gesture = null; // { pts: start positions, view: start view, moved, trail, dist }
-  let lastTap = { at: 0, id: null };
-  const local = (e) => {
-    const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-  canvas.addEventListener('pointerdown', (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    pts.set(e.pointerId, local(e));
-    scene.hold();
-    gesture = { pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), view: { ...scene.view }, moved: false, trail: [], dist: null };
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId) || !gesture) return;
-    pts.set(e.pointerId, local(e));
-    const [a, b] = [...pts.values()];
-    const [a0, b0] = [...gesture.pts.values()];
-    if (b && b0) {
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      if (gesture.dist) scene.zoomBy(mid.x, mid.y, dist / gesture.dist);
-      if (gesture.mid) {
-        scene.view.x += mid.x - gesture.mid.x;
-        scene.view.y += mid.y - gesture.mid.y;
-      }
-      gesture.dist = dist;
-      gesture.mid = mid;
-      gesture.moved = true;
-    } else if (a0) {
-      const dx = a.x - a0.x;
-      const dy = a.y - a0.y;
-      if (Math.hypot(dx, dy) > 6) gesture.moved = true;
-      if (gesture.moved) {
-        scene.view.x = gesture.view.x + dx;
-        scene.view.y = gesture.view.y + dy;
-        gesture.trail.push({ x: a.x, y: a.y, t: performance.now() });
-        if (gesture.trail.length > 6) gesture.trail.shift();
-      }
-    }
-    redraw();
-  });
-  const end = (e) => {
-    const was = gesture;
-    const wasTap = was && !was.moved && pts.size === 1;
-    const p = pts.get(e.pointerId);
-    pts.delete(e.pointerId);
-    if (wasTap && p) {
-      const n = scene.pick(p.x, p.y);
-      const double = lastTap.id === (n?.id || null) && performance.now() - lastTap.at < 400;
-      lastTap = { at: performance.now(), id: n?.id || null };
-      if (double) n ? dive(n) : home();
-      else if (n) ((scene.selected = n), showArchNode(n));
-      else ((scene.selected = null), showArchHome());
-      redraw();
-    } else if (was?.moved && pts.size === 0 && animated) {
-      // Let go while moving: glide on.
-      const t = was.trail.filter((x) => performance.now() - x.t < 80);
-      if (t.length > 1) {
-        const dt = Math.max(1, t[t.length - 1].t - t[0].t);
-        scene.setGlide({ vx: ((t[t.length - 1].x - t[0].x) / dt) * 16, vy: ((t[t.length - 1].y - t[0].y) / dt) * 16 });
-        redraw();
-      }
-    }
-    // A finger lifted mid-pinch: the one left drags from here.
-    gesture = pts.size ? { pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), view: { ...scene.view }, moved: true, trail: [], dist: null } : null;
-  };
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const p = local(e);
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    scene.zoomAt(p.x, p.y, Math.exp(-Math.max(-120, Math.min(120, dy)) * 0.0018));
-    redraw();
-  }, { passive: false });
-  fitBtn.addEventListener('click', home);
-  learnBtn.addEventListener('click', () => ((scene.selected = null), redraw(), info.replaceChildren(learnCard()), info.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'start' })));
-
-  let ro = null;
-  if (typeof ResizeObserver === 'function') {
-    ro = new ResizeObserver(() => size.w && resize());
-    ro.observe(wrap);
-  }
-  archLoop = { raf: 0, off: () => ro?.disconnect() };
-  archLoop.raf = requestAnimationFrame(tick);
-  showArchHome();
   return [wrap, info];
 }
 

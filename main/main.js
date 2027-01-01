@@ -36,7 +36,6 @@ const vaultgit = require('./vaultgit');
 const faces = require('./faces');
 const docwindows = require('./docwindows');
 const agentwindow = require('./agentwindow');
-const archmap = require('./archmap');
 const envinfo = require('./envinfo');
 const router = require('./router');
 const screenshare = require('./screenshare');
@@ -756,12 +755,6 @@ function registerIpc() {
   handle('agentWindow:home', () => agentwindow.toolbar.home());
   // The title-bar button: brings the window forward, or opens it at the start page.
   handle('agentWindow:open', () => (agentwindow.state().open ? (agentwindow.show({ focus: true }), agentwindow.state()) : agentwindow.toolbar.home()));
-  // The Architecture view: the cached map of the app's own code, or a fresh scan (Rebuild).
-  handle('arch:get', () => archmap.get(ROOT));
-  handle('arch:build', () => archmap.build(ROOT));
-  // History replays (main/replay.js): the app's own commits for the Architecture view, the vault's for Growth.
-  handle('arch:history', () => require('./replay').appHistory(ROOT));
-  handle('obsidian:growth', async () => require('./replay').vaultHistory(await obsidian.vaultPath()));
   handle('routines:list', () => routines.list());
   handle('routines:save', (r) => routines.save(r && typeof r === 'object' ? r : {}));
   handle('routines:remove', (id) => routines.remove(String(id)));

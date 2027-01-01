@@ -1,5 +1,5 @@
 // Concurrent changes to one vault note (main/notelock.js): without the lock, two changes at the same
-// moment (a vocabulary deck, a learning topic) both read the old note and the second write loses the first.
+// moment (the chronicle, a memory stream) both read the old note and the second write loses the first.
 const test = require('node:test');
 const assert = require('node:assert');
 const { stub, load } = require('./helpers');

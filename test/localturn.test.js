@@ -76,7 +76,7 @@ test('hand-over plan: straight away for the obvious, offered otherwise; a routin
 // ------------------------------------------------------------------ the compact turn
 
 const tool = (name, group) => ({ name, group, description: name, parameters: { type: 'object', properties: {} } });
-const ACTIVE = [tool('memory_save', 'memory'), tool('memory_search', 'memory'), tool('calendar_get_events', 'calendar'), tool('vocab_add', 'learning'), tool('vocab_review', 'learning'), tool('routine_save', 'routines')];
+const ACTIVE = [tool('memory_save', 'memory'), tool('memory_search', 'memory'), tool('calendar_get_events', 'calendar'), tool('github_issues', 'github'), tool('github_read_file', 'github'), tool('routine_save', 'routines')];
 const CATALOG = [tool('tools_more', 'toolbox'), tool('hand_over', 'toolbox')];
 const names = (list) => list.map((t) => t.name);
 const turnOf = (opts = {}) => localturn.begin({ settings: llmOf({}), conv: {}, active: ACTIVE, catalog: CATALOG, ...opts });
@@ -84,16 +84,16 @@ const turnOf = (opts = {}) => localturn.begin({ settings: llmOf({}), conv: {}, a
 test('the compact toolset: everyday tools, groups from before and from the message, more on request', () => {
   const t = turnOf({ lastText: 'hello' });
   assert.deepStrictEqual(names(t.tools), ['memory_save', 'memory_search', 'calendar_get_events', 'tools_more'], 'no hand_over without a Claude brain');
-  assert.deepStrictEqual(t.loadGroup('learning'), { added: ['vocab_add', 'vocab_review'] });
-  assert.deepStrictEqual(t.loadGroup('learning'), { note: 'No new tools: the learning tools are already loaded, or turned off in Settings.' });
+  assert.deepStrictEqual(t.loadGroup('github'), { added: ['github_issues', 'github_read_file'] });
+  assert.deepStrictEqual(t.loadGroup('github'), { note: 'No new tools: the github tools are already loaded, or turned off in Settings.' });
   assert.deepStrictEqual(t.loadGroup('nope').note.startsWith('No new tools'), true);
   assert.deepStrictEqual(t.promptTools, ['memory_save', 'memory_search', 'calendar_get_events', 'tools_more'], 'the prompt names only the everyday tools, so it stays the same');
-  assert.deepStrictEqual(t.finish({ text: 'x' }).convPatch, { toolGroups: ['learning'] }, 'kept for the conversation');
+  assert.deepStrictEqual(t.finish({ text: 'x' }).convPatch, { toolGroups: ['github'] }, 'kept for the conversation');
   // Loaded before, and obvious from the message ("every morning" → routines), with hand_over offered.
-  const u = turnOf({ conv: { toolGroups: ['learning'] }, lastText: 'remind me every morning', handOverTo: 'claude-code' });
-  assert.deepStrictEqual(u.groups, ['learning', 'routines']);
+  const u = turnOf({ conv: { toolGroups: ['github'] }, lastText: 'remind me every morning', handOverTo: 'claude-code' });
+  assert.deepStrictEqual(u.groups, ['github', 'routines']);
   assert.ok(names(u.tools).includes('routine_save') && names(u.tools).includes('hand_over'));
-  assert.deepStrictEqual(turnOf({ conv: { toolGroups: ['learning'] }, lastText: 'hi' }).finish({}).convPatch, undefined, 'nothing new: nothing to keep');
+  assert.deepStrictEqual(turnOf({ conv: { toolGroups: ['github'] }, lastText: 'hi' }).finish({}).convPatch, undefined, 'nothing new: nothing to keep');
 });
 
 test('the prompt: a local server gets the notes before the newest message; a cloud server the whole prompt', () => {

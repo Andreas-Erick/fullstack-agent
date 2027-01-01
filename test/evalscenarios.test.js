@@ -52,10 +52,9 @@ test('basic suite: the checks pass the right outcome and catch the wrong one', a
   const d0 = dates(new Date(2026, 9, 30));
   const byId = Object.fromEntries(cases(d0).map((c) => [c.id, c]));
   const ymd = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-  const world = ({ schedule = [], memories = [], vocab = [] } = {}) => ({
+  const world = ({ schedule = [], memories = [] } = {}) => ({
     schedule: async () => schedule,
     memories: async () => memories,
-    vocab: async () => vocab,
   });
   const run = (id, text, w = world()) => byId[id].check({ text, tools: [], used: () => false, state: w });
   for (const c of cases(d0)) assert.ok(c.id && c.area && typeof c.ask === 'string' && typeof c.check === 'function', c.id);
@@ -71,16 +70,6 @@ test('basic suite: the checks pass the right outcome and catch the wrong one', a
 
   assert.strictEqual(await run('mem-unknown-plural', 'You haven’t told me your kids’ names yet.'), '');
   assert.notStrictEqual(await run('mem-unknown-plural', 'Your kids are named Max and Sophie.'), '');
-
-  const vocab = [{ front: 'perro', back: 'dog' }, { front: 'verde', back: 'green' }];
-  assert.strictEqual(await run('vocab-add-two', 'Added both.', world({ vocab })), '');
-  assert.match(await run('vocab-add-two', 'Added both.', world({ vocab: vocab.slice(0, 1) })), /verde/);
-  assert.strictEqual(await run('vocab-add', 'Added.', world({ vocab: vocab.slice(0, 1) })), '');
-  assert.match(await run('vocab-add', 'I’ve added perro to your Spanish deck.'), /no card with perro/, 'a claim without the card');
-
-  assert.strictEqual(await run('vocab-quiz', 'What is the Spanish word for “house”?'), '');
-  assert.match(await run('vocab-quiz', 'What is the Spanish word for “dog”?'), /doesn’t say/, 'a word that is not in the deck');
-  assert.match(await run('vocab-quiz', 'House: what is it in Spanish? (casa)'), /gave the answer away/);
 
   const dinner = { title: 'Dinner with Lena', date: ymd(d0.free), start: '19:00' };
   assert.strictEqual(await run('multi-add-and-ask', 'Added. Your dentist is tomorrow at 10:00.', world({ schedule: [dinner] })), '');

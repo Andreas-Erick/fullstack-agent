@@ -96,7 +96,7 @@ body:is(.fx-rest, .fx-yield) *, body:is(.fx-rest, .fx-yield) *::before, body:is(
    entrance held its first frame, so a reply, notice or view that arrived in the background stayed
    invisible until the window got focus; turned off (animation: none) they would all replay when it
    does. A new entrance belongs here (js/hud.js CASCADE is covered by .hud-cascade *). */
-body:is(.fx-rest, .fx-yield) :is(.view, .msg, .toast, .scroll-latest, .conv-panel, .ob-card, .empty-state h1, .gs-card, .note-item.landed, .dump-saved, .dump-area.fresh, .dump-layer, .world-room, .arch-panel, .hud-readout), body:is(.fx-rest, .fx-yield) .hud-cascade * { animation-play-state: running !important; }
+body:is(.fx-rest, .fx-yield) :is(.view, .msg, .toast, .scroll-latest, .conv-panel, .ob-card, .empty-state h1, .gs-card, .note-item.landed, .dump-saved, .dump-area.fresh, .dump-layer, .world-room, .hud-readout), body:is(.fx-rest, .fx-yield) .hud-cascade * { animation-play-state: running !important; }
 
 /* Three zones: who (brand + state) on the left, the HUD clock in the middle, tools and connections on the right. */
 .titlebar {
@@ -1314,74 +1314,9 @@ body.fx-still .cal-add { transition: none; }
   .cal-main:has(.cal-first) { min-height: 640px; }
 }
 
-/* ================= Architecture view (renderer/js/archmap.js): the app's structure on a canvas ================= */
-#view-arch { flex-direction: column; }
-/* Floating panels: the id keeps them absolute over the HUD's `.glass { position: relative }`. */
-#view-arch :is(.arch-legend, .arch-mini, .arch-panel) { position: absolute; }
-.arch-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px 10px; flex-wrap: wrap; }
-.arch-head h2 { margin: 0; font-size: 20px; color: rgb(var(--c1-soft)); text-shadow: 0 0 18px rgba(var(--c1), 0.35); }
-.arch-head .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.arch-search { width: 190px; }
-.arch-crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; flex-wrap: wrap; font-size: 12.5px; }
-.arch-crumbs button { min-height: 28px; border: 1px solid transparent; background: none; color: var(--text-2); padding: 3px 10px; border-radius: 999px; cursor: pointer; font: inherit; white-space: nowrap; }
-.arch-crumbs button:hover { border-color: var(--line-strong); color: var(--text); background: rgba(var(--c1), 0.08); }
-.arch-crumbs button:last-child { color: rgb(var(--c1-soft)); border-color: rgba(var(--c1), 0.35); background: rgba(var(--c1), 0.08); }
-.arch-crumbs .sep { color: var(--muted); }
-.arch-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--line); background: radial-gradient(ellipse at 50% 40%, rgba(var(--c1), 0.05), transparent 70%); }
-.arch-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-.arch-canvas.panning { cursor: grabbing !important; }
-.arch-legend { position: absolute; left: 14px; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: min(760px, calc(100% - 440px)); padding: 6px 8px; font-size: 11.5px; }
-.arch-kind { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
-.arch-kind:hover { border-color: var(--line-strong); color: var(--text); }
-.arch-kind i, .arch-kindrow i, .arch-conn i { flex: none; width: 14px; height: 3px; border-radius: 2px; }
-.arch-kind.off { opacity: 0.4; text-decoration: line-through; }
-.arch-hint { color: var(--muted); padding: 0 6px; }
-.arch-mini { position: absolute; left: 14px; bottom: 34px; width: 200px; height: 140px; padding: 0; cursor: crosshair; }
-.arch-status { position: absolute; left: 14px; right: 14px; bottom: 8px; display: flex; gap: 12px; align-items: center; font-family: var(--font-mono); font-size: 11px; color: var(--muted); pointer-events: none; }
-.arch-status button { pointer-events: auto; }
-.arch-stale { border: 1px solid rgba(var(--warn), 0.5); background: rgba(var(--warn), 0.1); color: rgb(var(--warn)); border-radius: 999px; padding: 2px 10px; font: inherit; cursor: pointer; }
-.arch-tip { position: absolute; z-index: 3; max-width: 270px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--glass-strong); backdrop-filter: blur(8px); font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
-.arch-tip span { color: var(--text-2); }
-.arch-panel { position: absolute; top: 12px; right: 14px; bottom: 12px; width: min(380px, 42%); padding: 16px 18px 18px; overflow: hidden auto; display: flex; flex-direction: column; gap: 10px; z-index: 2; }
-.arch-panel h3 { margin: 0; padding-right: 30px; font-size: 18px; color: rgb(var(--c1-soft)); }
-.arch-panel h3.arch-h { margin-top: 10px; font-size: 16px; }
-.arch-panel p { margin: 0; line-height: 1.5; font-size: 13.5px; }
-.arch-close { position: absolute; top: 12px; right: 12px; }
-.arch-kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--c1)); }
-.arch-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); }
-.arch-file { font-size: 12px; color: var(--text-2); word-break: break-all; }
-.arch-tech { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
-.arch-lesson { border: 1px solid rgba(var(--c2), 0.4); border-left: 3px solid rgb(var(--c2)); background: rgba(var(--c2), 0.07); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
-.arch-lesson b { font-size: 12.5px; color: rgb(var(--c2-soft)); }
-.arch-note { border-radius: 10px; padding: 9px 12px; font-size: 12.5px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.arch-note.ok { border: 1px solid rgba(var(--ok), 0.4); background: rgba(var(--ok), 0.08); color: rgb(var(--ok)); }
-.arch-note.warn { border: 1px solid rgba(var(--warn), 0.4); background: rgba(var(--warn), 0.08); color: var(--text); }
-.arch-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.arch-stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; display: flex; flex-direction: column; }
-.arch-stats b { font-family: var(--font-display); font-size: 16px; color: rgb(var(--c1-soft)); }
-.arch-stats span { font-size: 11px; color: var(--muted); }
-.arch-sec { display: flex; flex-direction: column; gap: 5px; }
-.arch-sec h4, .arch-principle h4 { margin: 4px 0 2px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
-.arch-conn { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: rgba(var(--well), 0.4); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
-.arch-conn:hover { border-color: var(--line-strong); background: rgba(var(--c1), 0.08); }
-.arch-conn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arch-conn small { color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; white-space: nowrap; }
-.arch-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.arch-panel .chip { cursor: pointer; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(var(--c1), 0.07); color: var(--text-2); font: inherit; font-size: 12px; }
-.arch-panel .chip:hover { border-color: var(--line-strong); color: rgb(var(--c1-soft)); background: rgba(var(--c1), 0.14); }
-.arch-syms { list-style: none; margin: 0; padding: 0; font-family: var(--font-mono); font-size: 11.5px; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
-.arch-syms li { display: grid; grid-template-columns: 62px 1fr auto 36px; gap: 6px; padding: 3px 8px; border-bottom: 1px solid rgba(var(--c1), 0.06); color: var(--text-2); }
-.arch-syms li.pub .n { font-weight: 700; color: rgb(var(--ok)); }
-.arch-syms .k { color: var(--muted); font-size: 10.5px; }
-.arch-syms .d { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
-.arch-syms .l { text-align: right; color: var(--muted); }
-.arch-actions { display: flex; gap: 8px; margin-top: 4px; }
-/* History replays (renderer/js/replay.js): the control bar over the Architecture map and in the vault's Growth window. */
+/* The Inner World's timelapse (renderer/js/replay.js): its control bar. */
 .replay-slot { position: absolute; left: 14px; right: 14px; bottom: 34px; display: flex; justify-content: center; pointer-events: none; container-type: inline-size; }
 .replay-slot:empty { display: none; }
-/* Over the Architecture map the bar keeps clear of the minimap (left) and the side panel when it is open (archmap.js panel-open). */
-#archTimeline { left: 230px; }
-.arch-body.panel-open #archTimeline { right: calc(min(380px, 42%) + 28px); }
 .replay-bar { pointer-events: auto; display: flex; align-items: center; gap: 10px; width: min(960px, 100%); padding: 8px 12px; border-radius: 12px; }
 .replay-play { width: 38px; height: 32px; padding: 0; flex: none; font-size: 13px; }
 .replay-slider { flex: 1 1 220px; min-width: 120px; accent-color: rgb(var(--c1)); }
@@ -1390,28 +1325,10 @@ body.fx-still .cal-add { transition: none; }
 .replay-when { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .replay-what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
 .replay-kind { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(var(--c1), 0.5); color: rgb(var(--c1)); margin-right: 4px; }
-.replay-kind.kind-self { border-color: rgba(var(--c3), 0.6); color: rgb(var(--c3)); }
-.replay-kind.kind-release { border-color: rgba(var(--ok), 0.6); color: rgb(var(--ok)); }
-.replay-kind.kind-revert { border-color: rgba(var(--warn), 0.6); color: rgb(var(--warn)); }
 .replay-kind.kind-baseline { border-color: rgba(var(--c2), 0.6); color: rgb(var(--c2-soft)); }
 .replay-count { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .replay-close { flex: none; padding: 4px 10px; }
 @container (max-width: 700px) { .replay-count { display: none; } }
-/* The vault's Growth window: the map in a modal, the bar under it. */
-.growth-card { width: min(1100px, 94vw); height: min(760px, 88vh); max-height: 88vh; gap: 10px; }
-.growth-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.growth-head p { margin: 0; }
-.growth-body { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, rgba(var(--c1), 0.05), transparent 70%); }
-.growth-body .replay-slot { bottom: 12px; }
-.growth-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-.growth-hint { font-size: 12px; color: var(--muted); }
-.arch-actions.wrap { flex-wrap: wrap; }
-.arch-c4 { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
-.arch-kindrow { display: grid; grid-template-columns: 16px 110px 1fr; gap: 8px; align-items: center; font-size: 12.5px; }
-.arch-kindrow span { color: var(--text-2); }
-.arch-principle { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: rgba(var(--well), 0.3); }
-.arch-principle h4 { color: rgb(var(--c1-soft)); text-transform: none; letter-spacing: 0; font-size: 14px; }
-.arch-principle .why, .arch-principle .apply { font-size: 12.5px; color: var(--text-2); }
 
 /* ================= Agent window (renderer/agentwindow.html): toolbar + the frame around the page =================
    The page is a separate view main/agentwindow.js places inside the frame (BAR px down, INSET px in), so

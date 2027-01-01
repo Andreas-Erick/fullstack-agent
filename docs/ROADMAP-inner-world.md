@@ -30,8 +30,8 @@ Festivals when you have written 100 / 500 / 1,000 notes, or on a birthday from m
 strung between houses, banners, a market, residents gathered on the plaza, a line in the chronicle.
 
 ## 3. Quest board
-A noticeboard on the plaza that turns what is due into quests: vocabulary to review, brain dumps
-waiting in the Inbox, shaky concepts, today's calendar entries, rehearsals planned. Completing them
+A noticeboard on the plaza that turns what is due into quests: brain dumps
+waiting in the Inbox, today's calendar entries, rehearsals planned. Completing them
 lights up the village (a lantern per quest, a festival when the board is clear). A feature of its
 own: decide how quests are generated (rules over the data the app already has, no model call) and whether they appear in chat.
 

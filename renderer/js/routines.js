@@ -20,7 +20,7 @@ export const ROUTINE_TEMPLATES = [
   {
     name: 'Morning briefing',
     schedule: { kind: 'weekdays', time: '07:30' },
-    instructions: "1. Read today's schedule, Active Priorities and anything shaky in my learning tracker.\n2. Report in under 120 words: today's appointments, the 3 things to focus on, and one encouraging line.",
+    instructions: "1. Read today's schedule and Active Priorities.\n2. Report in under 120 words: today's appointments, the 3 things to focus on, and one encouraging line.",
   },
   {
     name: 'Inbox tidy-up',

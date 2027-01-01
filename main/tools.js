@@ -127,7 +127,7 @@ const TOOLS = [
   ...require('./tools/toolbox'),
   ...require('./tools/guide'),
   ...require('./tools/browser'),
-  ...require('./tools/learning'),
+  ...require('./tools/practice'),
   ...require('./tools/world'),
   ...require('./tools/routines'),
   ...require('./tools/appearance'),
@@ -351,7 +351,7 @@ async function activeTools(settings, { setup = false } = {}) {
     if (t.group === 'voice') return settings.voice.ttsEnabled && (t.name === 'voice_calibrate' || settings.voice.engine === 'voicestudio');
     if (t.group === 'listening') return settings.stt.enabled;
     if (t.group === 'github') return settings.github?.enabled !== false && gh.connected;
-    if (t.group === 'vault' || t.group === 'learning' || t.group === 'rehearsal') return Boolean(vault);
+    if (t.group === 'vault' || t.group === 'rehearsal') return Boolean(vault);
     if (t.group === 'stream') return Boolean(vault) && settings.memory?.stream !== false;
     if (t.group === 'world') return Boolean(vault) && Boolean(settings.innerWorld?.enabled);
     if (t.group === 'practice') return settings.stt.enabled || settings.voice.ttsEnabled;

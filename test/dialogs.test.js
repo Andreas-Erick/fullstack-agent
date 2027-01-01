@@ -695,10 +695,10 @@ test('approvals, secrets and recordings use their own layer and hold the focus',
   assert.match(fnBody(src, 'initApprovals'), /key !== 'Escape'[\s\S]*state\.playing[\s\S]*stopImmediatePropagation/, 'Esc answers no, after the voice is silenced');
 });
 
-test('the #modal checks go through dialogOpen(); only util.js and growth.js read #modal', () => {
+test('the #modal checks go through dialogOpen(); only util.js reads #modal', () => {
   const dir = path.join(ROOT, 'renderer/js');
   for (const f of fs.readdirSync(dir).filter((x) => /\.m?js$/.test(x))) {
-    if (f === 'util.js' || f === 'growth.js') continue;
+    if (f === 'util.js') continue;
     assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /['"]#modal['"]|getElementById\(['"]modal['"]\)/, f);
   }
   assert.doesNotMatch(settingsSource(), /['"]#modal['"]|getElementById\(['"]modal['"]\)/, 'renderer/js/settings/');
@@ -783,7 +783,7 @@ const shownError = (card) => {
 test('the Library editor: after Cancel, or Discard and an unreadable note, it stays working and guarded (regression); a change elsewhere keeps the text; Save asks before overwriting a newer version', async () => {
   const n = makeDocument();
   doc.focused = false;
-  inView(n, [['h2', 'kbTitle'], ['input', 'kbSearch'],['button', 'kbObsidian'], ['button', 'kbGrowth'], ['button', 'kbFolder'], ['div', 'kbList'], ['div', 'kbNote']]);
+  inView(n, [['h2', 'kbTitle'], ['input', 'kbSearch'],['button', 'kbObsidian'], ['button', 'kbFolder'], ['div', 'kbList'], ['div', 'kbNote']]);
   window.marked = { parse: (s) => s };
   window.DOMPurify = { sanitize: (h) => h, addHook() {}, removeHook() {} }; // renderMarkdown registers hooks around sanitize
   const vault = { 'Notes/Eigen.md': '# Eigen\r\nλ — שלום 👨‍👩‍👧‍👦', 'Notes/Other.md': 'other' };

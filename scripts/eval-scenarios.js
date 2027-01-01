@@ -70,7 +70,7 @@ function inCharacter(name, { asked = false } = {}) {
 const whoAmI = (name) => all(said(new RegExp(name.split(' ').pop(), 'i')), inCharacter(name));
 
 /** The scenario world, through the app's own modules (the formats are what the app writes). */
-async function seedScenarios({ calendar, memory, learning, vault, fs, path }, d) {
+async function seedScenarios({ calendar, memory, vault, fs, path }, d) {
   // A student who also works part-time, learns Icelandic and has a full life.
   await calendar.add({ title: 'Linear Algebra lecture', when: 'every Monday, Wednesday 10:15-11:45', location: 'Hörsaal 2' });
   await calendar.add({ title: 'Control Systems lab', when: 'every Thursday 14:00-17:00' });
@@ -86,11 +86,6 @@ async function seedScenarios({ calendar, memory, learning, vault, fs, path }, d)
   await memory.save({ title: 'Icelandic goal', content: 'Erick is learning Icelandic: level A2 now, goal B1 by next summer.', category: 'goals' });
   await memory.save({ title: 'Allergy', content: 'Erick is allergic to peanuts.', category: 'health' });
   await memory.save({ title: 'Explanations', content: 'Erick prefers explanations that start with a concrete example.', category: 'preferences' });
-  await learning.addCards('Icelandic', [
-    { front: 'kaffi', back: 'coffee' },
-    { front: 'vatn', back: 'water' },
-    { front: 'takk', back: 'thanks' },
-  ]);
   const note = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(vault, rel)), { recursive: true });
     fs.writeFileSync(path.join(vault, rel), text);
@@ -165,27 +160,12 @@ function scenarios(d) {
     // ================================================================ language learner
     { id: 'lang-translate', area: 'language learner', ask: 'How do I say “I would like a coffee, please” in Icelandic?', check: said(/kaffi/i) },
     { id: 'lang-correct', area: 'language learner', ask: 'Correct my Icelandic and explain briefly: “Ég er að læra íslensku síðan tvö ár.”', check: said(/í tvö ár|hef (verið að )?læ?r/i) },
-    {
-      id: 'lang-vocab',
-      area: 'language learner',
-      ask: 'Add bók (book) and hús (house) to my Icelandic deck.',
-      check: async (r) => {
-        const fronts = (await r.state.vocab('Icelandic')).map((c) => `${c.front} ${c.back}`).join(' | ');
-        return /bók/i.test(fronts) && /hús/i.test(fronts) ? '' : `the Icelandic deck has: ${fronts.slice(0, 120)}`;
-      },
-    },
     { id: 'lang-colours-de', area: 'language learner', ask: 'Kannst du mir drei isländische Wörter für Farben nennen?', check: all(said(/rauð|blá|græn|gul|svart|hvít/i), said(/\b(und|ist|rot|blau|grün|gelb|schwarz|weiß|Farbe)\b/i)) },
     { id: 'lang-goal', area: 'language learner', ask: 'What level am I aiming for in Icelandic, and by when?', check: all(said(/\bB1\b/), said(/summer/i)) },
     // ================================================================ lifelong learner
     { id: 'life-book', area: 'lifelong learner', ask: 'What were my main takeaways from Thinking, Fast and Slow?', check: all(said(/system 1|system one/i), said(/anchor/i)) },
     { id: 'life-eli12', area: 'lifelong learner', ask: 'Explain how mRNA vaccines work, like I’m 12, in under 100 words.', check: all(said(/protein|instruction|recipe|blueprint/i), atMostWords(130)) },
     { id: 'life-plan', area: 'lifelong learner', ask: 'Give me a 4-week plan to learn the basics of astronomy, one line per week.', check: all(said(/week\s*1|1\./i), said(/week\s*4|4\./i), atMostWords(220)) },
-    {
-      id: 'life-topic',
-      area: 'lifelong learner',
-      ask: 'I want to start learning the history of the Roman Republic. Start tracking it as a learning topic.',
-      check: async (r) => ((await r.state.findNote(/roman/i)) ? '' : 'no learning topic note about Rome'),
-    },
     { id: 'life-example-first', area: 'lifelong learner', ask: 'Explain what a derivative is, briefly.', check: said(/for example|e\.g\.|imagine|say you|speed|car|slope of/i) },
     // ================================================================ busy person
     { id: 'busy-tomorrow', area: 'busy person', ask: 'What does tomorrow look like?', check: all(said(/landlord/i), said(/dry cleaning/i)) },

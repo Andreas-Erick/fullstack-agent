@@ -1,6 +1,6 @@
 // The Inner World: a small village where the user's personas (and two villagers of its own) live a
-// fictional day. Its buildings grow with the user's real progress (the learning tracker, vocabulary
-// decks, notes, planning, memory, rehearsals), so the village is a living picture of what they are building.
+// fictional day. Its buildings grow with the user's real progress (what is read and practiced
+// together, notes, planning, memory, rehearsals), so the village is a living picture of what they are building.
 // A day is written by one "narrator" model call (the game-master pattern of DeepMind's Concordia):
 // every resident's plan, a few scenes with dialogue, and what each resident remembers of it. The
 // residents' memories are memory streams (streamcore.js), as in "Generative Agents".
@@ -10,8 +10,8 @@
 const PLACES = [
   { id: 'lookout', name: 'The Lookout', icon: '🦅', x: 0.88, y: 0.06, about: 'A watchtower over the valley; ravens carry messages out to the wider world.', base: () => true, value: (e) => e.scouting, steps: [25, 150], unit: 'trips out to the web and your connected services' },
   { id: 'hearth', name: 'The Hearth', icon: '🏠', x: 0.5, y: 0.1, about: 'Where the residents live, eat and talk late into the evening.', base: () => true, value: (e) => e.personas, steps: [2, 4], unit: 'personas living here' },
-  { id: 'library', name: 'The Library', icon: '📚', x: 0.2, y: 0.2, about: 'Shelves for everything you are coming to understand.', base: (e) => e.topics > 0, value: (e) => e.understood, steps: [10, 30], unit: 'concepts understood', start: 'Rises when you track a learning topic ("help me understand…").' },
-  { id: 'cafe', name: 'The Language Café', icon: '☕', x: 0.79, y: 0.3, about: 'Small tables, many languages, strong coffee.', base: (e) => e.decks > 0, value: (e) => e.mature, steps: [50, 200], unit: 'mature vocabulary cards', start: 'Opens with your first vocabulary deck.' },
+  { id: 'library', name: 'The Library', icon: '📚', x: 0.2, y: 0.2, about: 'Shelves for everything you read together.', base: (e) => e.reading > 0, value: (e) => e.reading, steps: [50, 200], unit: 'things read together (documents, notes, files)', start: 'Rises the first time your assistant reads something with you.' },
+  { id: 'cafe', name: 'The Language Café', icon: '☕', x: 0.79, y: 0.3, about: 'Small tables, many languages, strong coffee.', base: () => true, value: (e) => e.practicing, steps: [10, 50], unit: 'turns at language practice' },
   { id: 'workshop', name: 'The Workshop', icon: '⚒', x: 0.28, y: 0.5, about: 'A forge and a workbench: where code, documents and plans are made.', base: () => true, value: (e) => e.crafting, steps: [50, 300], unit: 'pieces of work made together (code, documents, notes)' },
   { id: 'garden', name: 'The Garden', icon: '🌿', x: 0.56, y: 0.5, about: 'The commons in the middle of the village. A flower blooms for every note you wrote today.', base: () => true, value: (e) => e.days, steps: [7, 30], unit: 'days the world has lived' },
   { id: 'grounds', name: 'The Training Grounds', icon: '🏃', x: 0.14, y: 0.76, about: 'A banner for every notebook, raised high on the days you write in it.', base: (e) => e.notes > 0, value: (e) => e.notes, steps: [15, 80], unit: 'notes you wrote', start: 'Laid out when you write your first note.' },
@@ -32,8 +32,8 @@ const WORK = [
   [/^(browser_|globe_|look_at_screen|connectors_list)/, 'lookout', 'up the Lookout, scouting the web'],
   [/^mcp__(?!nexus__)/, 'lookout', 'sending a raven to a connected service'],
   [/^(memory_|stream_|vault_|daily_note|priorities_|profile_|job_|history_search)/, 'archive', 'in the Archive, filing notes'],
-  [/^(learning_|open_document|close_document|documents?_|doc_|read_document|Read$)/, 'library', 'in the Library, reading'],
-  [/^(vocab_|language_practice)/, 'cafe', 'at the Café, practicing words'],
+  [/^(open_document|close_document|documents?_|doc_|read_document|Read$)/, 'library', 'in the Library, reading'],
+  [/^language_practice/, 'cafe', 'at the Café, practicing words'],
   [/^(calendar_|routine_)/, 'observatory', 'at the Observatory, charting what comes next'],
   [/^rehearsal_/, 'stage', 'on the Stage, rehearsing'],
   [/^(world_)/, 'garden', 'strolling through the village'],
@@ -71,7 +71,7 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Each place's level (0 = foundation … 3 = flourishing) and what grows it, from the evidence counts. */
 function places(evidence) {
-  const e = Object.fromEntries(['days', 'personas', 'topics', 'understood', 'decks', 'mature', 'notes', 'memories', 'rehearsals', 'crafting', 'scouting', 'charting'].map((k) => [k, num(evidence?.[k])]));
+  const e = Object.fromEntries(['days', 'personas', 'reading', 'practicing', 'notes', 'memories', 'rehearsals', 'crafting', 'scouting', 'charting'].map((k) => [k, num(evidence?.[k])]));
   return PLACES.map((p) => {
     const value = p.value(e);
     const level = p.base(e) ? 1 + p.steps.filter((s) => value >= s).length : 0;

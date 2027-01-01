@@ -14,7 +14,7 @@ export function streamStale(lastByteAt, now, connected) {
 
 // Screens drawn on a live canvas: fetching them again would reset the camera and the walkers, and the
 // phone already follows live work through tool_start. They are fresh whenever they are opened.
-export const LIVE = new Set(['world', 'arch']);
+export const LIVE = new Set(['world']);
 
 /**
  * What to do for a data.changed with `topics`, given the screen shown (`view`) and whether the user is

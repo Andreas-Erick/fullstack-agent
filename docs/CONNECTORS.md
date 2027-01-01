@@ -10,7 +10,7 @@ Siren can reach other services in four ways: Claude connectors (the services a u
 
 | Kind | Ships with the app | On by default | How a user gets more |
 | --- | --- | --- | --- |
-| Built-in tools (schedule, notes, memory, learning, web search, documents, PDFs, diagrams, routines, GitHub via `gh`) | Yes | Yes | — |
+| Built-in tools (schedule, notes, memory, web search, documents, PDFs, diagrams, routines, GitHub via `gh`) | Yes | Yes | — |
 | Agent Skills (`main/skills/`: /explain, /proof-coach, /study-session, /teach-back, /drill, /converse, /goal, /reflect, /weekly-review, /tour) | Yes | Yes | Skills view: write your own, or import from a GitHub repo (e.g. `anthropics/skills`) |
 | Claude connectors | No | Off | Connect them on claude.ai → Settings → Connectors; turn on "Use my Claude connectors and plugins" (setup step "Connectors & extras" or Settings → AI brain) |
 | Claude Code plugins | No | Off (same switch) | `/plugin` in Claude Code |

@@ -1,7 +1,7 @@
 // Run by test/remoteclient.browser.test.js as an Electron main script: Electron is the browser
 // (Chromium, nothing to install). Starts the real companion server (main/companion.js) on a throwaway
 // data folder, pairs a device, loads the real phone client (renderer/remote/) at phone and tablet
-// sizes, opens every screen (Inner World and Architecture included) and prints one line:
+// sizes, opens every screen (Inner World included) and prints one line:
 // RESULT {"ok":…,"problems":[…],"screens":{…}}. Any console error or uncaught exception is a problem.
 const fs = require('fs');
 const os = require('os');
@@ -20,7 +20,7 @@ const SIZES = [
   { name: 'phone', width: 390, height: 844 },
   { name: 'tablet', width: 1180, height: 820 },
 ];
-const TABS = ['chat', 'today', 'notes', 'learn', 'more'];
+const TABS = ['chat', 'today', 'notes', 'more'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 const screens = {};
@@ -423,7 +423,7 @@ async function run() {
     await wc.executeJavaScript(`[...document.querySelectorAll('#offline button')].find((b) => /Try again now/.test(b.textContent)).click()`, true);
     await wc.executeJavaScript(`[...document.querySelectorAll('#offline button')].find((b) => /Continue offline/.test(b.textContent)).click()`, true);
     if (await wc.executeJavaScript(`!!document.querySelector('#offline')`)) problems.push('offline: "Continue offline" did not close the screen');
-    await wc.executeJavaScript(`document.querySelector('#tabs [data-tab="learn"]').click()`, true);
+    await wc.executeJavaScript(`document.querySelector('#tabs [data-tab="today"]').click()`, true);
     if (!(await until(wc, `!!document.querySelector('#panel .panel-offline')`))) problems.push('offline: a screen opened while offline shows no "out of reach" card');
     else await shot(wc, 'phone/offline screen');
     screens['phone/offline'] = await wc.executeJavaScript(`document.querySelector('#panel').innerText.replace(/\\s+/g, ' ').slice(0, 160)`);

@@ -25,7 +25,7 @@ const FEATURES = [
   {
     id: 'memory',
     title: 'Memories and your Library',
-    what: 'I remember what matters about you, and keep notes, a daily journal, your priorities and your profile in an Obsidian vault of plain Markdown files you own. Besides facts, I keep a memory stream of small observations (how things went, what helped) and now and then reflect on it to draw a few insights; the most relevant ones come back to me with each message. When the app closes I note where we left off in your latest chat (never a routine\'s run). The vault keeps a version history, and 🌱 Growth in the Library (More → Library) plays it: every note appearing in its folder, from the first day to today, with lines between the notes that link to each other. Under every note the Library lists which notes link to it and which it links to. Forgetting a memory asks you first in Ask mode. Memories exports your memories (⋯ → Export as JSON) and imports such an export again (⋯ → Import JSON…); a memory that can\'t be read for a moment is left out until it can, and a Memory folder that can\'t be read says so, with Try again. The Library asks before throwing away what you typed, and before saving over a newer version.',
+    what: 'I remember what matters about you, and keep notes, a daily journal, your priorities and your profile in an Obsidian vault of plain Markdown files you own. Besides facts, I keep a memory stream of small observations (how things went, what helped) and now and then reflect on it to draw a few insights; the most relevant ones come back to me with each message. When the app closes I note where we left off in your latest chat (never a routine\'s run). The vault keeps a version history. Under every note the Library lists which notes link to it and which it links to. Forgetting a memory asks you first in Ask mode. Memories exports your memories (⋯ → Export as JSON) and imports such an export again (⋯ → Import JSON…); a memory that can\'t be read for a moment is left out until it can, and a Memory folder that can\'t be read says so, with Try again. The Library asks before throwing away what you typed, and before saving over a newer version.',
     say: ['"Remember that I prefer mornings for deep work"', '"What have you learned about how I work?"', '"What are my priorities?"', '"What did we talk about last Tuesday?"'],
     where: 'Memories (Ctrl+4) and More → Library; the folder in Obsidian, if you use it.',
     status: (s, f) => (f.vault ? `vault at ${f.vault}` : 'no notes library yet: choose its folder in Settings → Knowledge (the Obsidian vault card), or turn it on from the Library'),
@@ -33,18 +33,18 @@ const FEATURES = [
   {
     id: 'learning',
     title: 'Learning: understanding, math and proofs',
-    what: 'Tutoring that aims at understanding: intuition first, then the rigorous version; proofs with the strategy, every step justified, and hints instead of answers while you work. Formulas render on screen and are read aloud in words. A learning tracker per topic keeps what you understood, what is shaky, misconceptions and open questions.',
+    what: 'Tutoring that aims at understanding: intuition first, then the rigorous version; proofs with the strategy, every step justified, and hints instead of answers while you work. Formulas render on screen and are read aloud in words.',
     say: ['"Help me understand eigenvalues"', '"/proof-coach every bounded monotone sequence converges"', '"/teach-back the chain rule"', '"Let\'s study"'],
-    where: 'The chat; Learning/ in the vault; skills /explain, /proof-coach, /teach-back, /study-session.',
-    status: (_s, f) => (f.vault ? `${f.topics} topic${f.topics === 1 ? '' : 's'} tracked` : 'needs the vault'),
+    where: 'The chat; skills /explain, /proof-coach, /teach-back, /study-session.',
+    status: () => 'always on',
   },
   {
     id: 'languages',
     title: 'Languages (polyglots)',
-    what: 'Vocabulary and phrase decks with spaced repetition, reviews by voice, and speaking practice: say "let\'s practice Spanish" and speech recognition and my voice switch to that language, with gentle corrections.',
-    say: ['"/drill Icelandic"', '"/converse French, about my weekend"', '"Add these words to my deck"', '"Stop practice"'],
-    where: 'Languages/ in the vault; Settings → Learning; the Practice pill in the title bar.',
-    status: (s, f) => `${f.decks ? `${f.decks} deck${f.decks === 1 ? '' : 's'}` : 'no decks yet'}${s.learning?.practiceLanguage ? `; practicing ${s.learning.practiceLanguage}` : ''}`,
+    what: 'Speaking practice: say "let\'s practice Spanish" and speech recognition and my voice switch to that language, with gentle corrections.',
+    say: ['"/converse French, about my weekend"', '"Stop practice"'],
+    where: 'Settings → Learning; the Practice pill in the title bar.',
+    status: (s) => (s.learning?.practiceLanguage ? `practicing ${s.learning.practiceLanguage}` : 'off until you start it'),
   },
   {
     id: 'coaching',
@@ -65,7 +65,7 @@ const FEATURES = [
   {
     id: 'innerworld',
     title: 'The Inner World and rehearsals',
-    what: 'A small fantasy village where your personas (and two villagers) live a fictional day: every morning a narrator writes their plans, meetings and conversations, and each of them remembers it. It mirrors you: the Library grows with what you understand, the Café with your vocabulary, the Training Grounds fly a banner per notebook (raised when you write in it today), the Garden blooms for each note you write today, and the Observatory rises as we plan ahead in your schedule and routines. Whatever I am doing right now you can watch: at the forge when I write code, up the Lookout when I search the web. Step inside a building and you see its room from above, like crew quarters: the furniture is made of your data (a shelf per topic, a table per deck, a cabinet per batch of memories, your recent documents as paper stacks, a bed per resident) and the residents walk between the stations doing what their day says; while I work, my figure stands at the right station with a progress bar. Click a paper stack to open the document. You choose its frame rate (automatic, 15, 30, 60 or 120 a second) in the view. When a building gains a level it lights up and sparks for a moment, and ⏳ Timelapse replays how the village grew, day by day, with the seasons turning. On its Stage I can rehearse a conversation you are preparing for, with characters who have their own hidden goals, and debrief it.',
+    what: 'A small fantasy village where your personas (and two villagers) live a fictional day: every morning a narrator writes their plans, meetings and conversations, and each of them remembers it. It mirrors you: the Library grows with what we read together, the Café with your language practice, the Training Grounds fly a banner per notebook (raised when you write in it today), the Garden blooms for each note you write today, and the Observatory rises as we plan ahead in your schedule and routines. Whatever I am doing right now you can watch: at the forge when I write code, up the Lookout when I search the web. Step inside a building and you see its room from above, like crew quarters: the furniture is made of your data (a cabinet per batch of memories, your recent documents as paper stacks, a bed per resident) and the residents walk between the stations doing what their day says; while I work, my figure stands at the right station with a progress bar. Click a paper stack to open the document. You choose its frame rate (automatic, 15, 30, 60 or 120 a second) in the view. When a building gains a level it lights up and sparks for a moment, and ⏳ Timelapse replays how the village grew, day by day, with the seasons turning. On its Stage I can rehearse a conversation you are preparing for, with characters who have their own hidden goals, and debrief it.',
     say: ['"What did you do today in the Inner World?"', '"Help me rehearse asking for a raise"', '"Rehearse my thesis defense with a skeptical examiner"'],
     where: 'More → Inner World (⚙ there or Settings → Inner World for season, art and villagers); Inner World/ in the vault (Chronicle, residents’ memories, Rehearsals).',
     status: (s, f) => (!f.vault ? 'needs the vault' : s.innerWorld?.enabled ? 'awake' : 'asleep: wake it in the World view (rehearsals work anyway)'),
@@ -119,14 +119,6 @@ const FEATURES = [
     status: (s) => (s.agentWindow?.enabled === false ? 'off' : 'on'),
   },
   {
-    id: 'architecture',
-    title: 'How I am built (and how to design software like it)',
-    what: 'How Siren works (under More) is a living map of my own code, drawn in the C4 style: zoom from the big picture (you, my processes, the outside services I use) into each part, then its components, its files and the functions inside them. Lines show how the parts talk: calls, IPC through the preload bridge, events, HTTP, processes and files. Click any part for what it does, what it talks to and the design idea behind it; 🎓 Learn explains the map and the principles you can reuse in your own projects. After I change my own code, Rebuild redraws it and marks the new parts. ▶ Replay plays my whole history on the map: files appear and grow commit by commit, the ones a commit touched glow, and my own self-changes are marked (Changes Siren made to itself → Watch the history opens it too). The map is on your phone and tablet as well.',
-    say: ['"Explain how your Claude Code bridge works"', '"Quiz me on your architecture"', '"Help me design the architecture of my project"'],
-    where: 'More → How Siren works → 🎓 Learn, ▶ Replay, ⟳ Rebuild.',
-    status: () => 'always on',
-  },
-  {
     id: 'performance',
     title: 'Running well on lighter computers',
     what: 'I check your computer once (and every 30 days) and pick a profile. Full keeps the whole look; the heaviest speech models (large Whisper, the offline voice on the graphics card, several GB together) are used only on a computer with 32 GB of memory and an 8 GB graphics card, or when you set Full yourself. Local speech recognition loads at launch only if you used voice input this week, otherwise with your first press of the talk key. Balanced, for lighter computers, runs speech recognition on the processor with a smaller model that loads only when you talk and leaves memory after 10 quiet minutes (in-app recognition needs over 1 GB while loaded; cloud recognition avoids that), keeps the effects without motion or blur (and pauses them while the window is in the background), draws faces at 30 frames a second without glow (custom faces too), and keeps at most two Claude sessions alive; it also frees the offline voice after 10 quiet minutes and loads it again the moment you send a message. While the offline voice is loading or making a sentence, faces draw at most 60 frames a second on any profile (they share the graphics card with it). The system monitor panel shows what I use right now, with buttons to free each part.',
@@ -145,7 +137,7 @@ const FEATURES = [
   {
     id: 'local-brain',
     title: 'A brain on your own computer',
-    what: 'A model running on this computer with Ollama or LM Studio: free, private, and quick. It gets a compact prompt and the everyday tools, and asks for more (learning, documents, routines…) when a task needs them; they stay for the rest of the conversation. With "Hand hard messages to Claude" on, what it can’t do well (code, a connected service, several steps) goes to your Claude brain instead, and the chat says so. Everyday messages are answered without hidden thinking, so the first word comes in well under a second once the model is loaded. In multi-provider mode it answers quick spoken replies first and the cloud brains take the rest.',
+    what: 'A model running on this computer with Ollama or LM Studio: free, private, and quick. It gets a compact prompt and the everyday tools, and asks for more (documents, routines…) when a task needs them; they stay for the rest of the conversation. With "Hand hard messages to Claude" on, what it can’t do well (code, a connected service, several steps) goes to your Claude brain instead, and the chat says so. Everyday messages are answered without hidden thinking, so the first word comes in well under a second once the model is loaded. In multi-provider mode it answers quick spoken replies first and the cloud brains take the rest.',
     say: ['"Which local model should I use?"'],
     where: 'Settings → AI brain → On this PC / own server → Find local models, or Multi-provider → Local model.',
     status: (s) => (s.local?.model ? `local model: ${s.local.model}` : s.llm?.provider === 'openai' && s.llm?.model ? `model: ${s.llm.model}` : 'not set up'),
@@ -201,7 +193,7 @@ const FEATURES = [
   {
     id: 'remote',
     title: 'Your phone, tablet and Galaxy Watch',
-    what: 'Pair a phone or tablet (the Android app, or any browser, Safari on an iPhone or iPad included) to talk to me away from the desk: chat, voice, the same face, approvals, and your day: Today, learning, memories, notes, the Inner World and the map of my own architecture (More → Architecture: pinch to zoom from containers to files, tap a part and ask me to explain it). On a tablet or in Samsung DeX the chat and those screens sit side by side. Your custom face and formulas show there as on the desktop, and the face has a full-screen mode. A failed reply explains itself there too, with Try again; files attached on the computer show by name only. When you switch my persona or change my look here, paired devices and the watch follow at once. Settings → Remote access shows which device is connected now and when each was last seen (and which face the watch has); the Remote pill’s tooltip says the same, and a toast tells you when a device connects or has been gone a few minutes. A device can be made view only, and the Android app can lock with your fingerprint, face or screen lock. On a Galaxy Watch (4 or newer), tap me and ask (I listen on my own screen); I answer on your wrist in my voice and with my face, through the phone app, also when the watch\'s screen went off or you opened Today meanwhile (the screen stays on while I think, up to a minute). On Android, Back closes the conversation list, the full-screen face, a note or a building first. An approval only the computer can answer (a change to my own code, letting a service run without asking) says so on the phone and the watch, without Allow or Deny buttons. The Android app\'s data, its device token included, stays out of cloud backups and transfers to a new phone: pair the new phone instead. Error messages on paired devices never show file paths from this computer. What changes here (a note you or I wrote, the schedule, a conversation renamed) shows on the phone’s open screen by itself. Over Wi-Fi or a secure address (Tailscale or Cloudflare).',
+    what: 'Pair a phone or tablet (the Android app, or any browser, Safari on an iPhone or iPad included) to talk to me away from the desk: chat, voice, the same face, approvals, and your day: Today, memories, notes and the Inner World. On a tablet or in Samsung DeX the chat and those screens sit side by side. Your custom face and formulas show there as on the desktop, and the face has a full-screen mode. A failed reply explains itself there too, with Try again; files attached on the computer show by name only. When you switch my persona or change my look here, paired devices and the watch follow at once. Settings → Remote access shows which device is connected now and when each was last seen (and which face the watch has); the Remote pill’s tooltip says the same, and a toast tells you when a device connects or has been gone a few minutes. A device can be made view only, and the Android app can lock with your fingerprint, face or screen lock. On a Galaxy Watch (4 or newer), tap me and ask (I listen on my own screen); I answer on your wrist in my voice and with my face, through the phone app, also when the watch\'s screen went off or you opened Today meanwhile (the screen stays on while I think, up to a minute). On Android, Back closes the conversation list, the full-screen face, a note or a building first. An approval only the computer can answer (a change to my own code, letting a service run without asking) says so on the phone and the watch, without Allow or Deny buttons. The Android app\'s data, its device token included, stays out of cloud backups and transfers to a new phone: pair the new phone instead. Error messages on paired devices never show file paths from this computer. What changes here (a note you or I wrote, the schedule, a conversation renamed) shows on the phone’s open screen by itself. Over Wi-Fi or a secure address (Tailscale or Cloudflare).',
     say: ['"How do I use you from my phone?"'],
     where: 'Settings → Remote access → 📱 Connect my phone (Tailscale and Cloudflare under “Use it away from home (advanced)”).',
     status: (s) => (s.remote?.enabled ? 'on' : 'off'),
@@ -225,7 +217,7 @@ const FEATURES = [
   {
     id: 'keyboard',
     title: 'Keyboard and screen readers',
-    what: 'Everything works from the keyboard: Ctrl+1 to Ctrl+5 open the places on the rail (Chat, Notes, Calendar, Memories, Documents; Ctrl+, Settings) and the rest are one click away under More, Ctrl+H opens History (your earlier chats and the search through them), ↑ in an empty message box edits your last message, Ctrl+V in the chat attaches a copied picture or file, Tab moves through the window with a visible focus ring, the arrow keys move along the rail, and each view has its own keys (the calendar’s arrows, the village’s WASD and zoom, Space to play a replay, Esc to go back a step). Every switch in Settings and in setup is reached with Tab and turned on or off with Space. A dialog takes the focus and gives it back when it closes (never onto Approve, Delete or Save); Esc on a form you changed asks before discarding it, and Esc on an approval says no. In the chat and the face, Esc stops speaking, then a reply still being written; End jumps to the latest message. Screen readers hear each finished reply once, in full, instead of every streamed word, and notices politely (a notice stays while the pointer or the focus is on it); the drawn views (the village, the architecture map) list their content in their side panels.',
+    what: 'Everything works from the keyboard: Ctrl+1 to Ctrl+5 open the places on the rail (Chat, Notes, Calendar, Memories, Documents; Ctrl+, Settings) and the rest are one click away under More, Ctrl+H opens History (your earlier chats and the search through them), ↑ in an empty message box edits your last message, Ctrl+V in the chat attaches a copied picture or file, Tab moves through the window with a visible focus ring, the arrow keys move along the rail, and each view has its own keys (the calendar’s arrows, the village’s WASD and zoom, Space to play a replay, Esc to go back a step). Every switch in Settings and in setup is reached with Tab and turned on or off with Space. A dialog takes the focus and gives it back when it closes (never onto Approve, Delete or Save); Esc on a form you changed asks before discarding it, and Esc on an approval says no. In the chat and the face, Esc stops speaking, then a reply still being written; End jumps to the latest message. Screen readers hear each finished reply once, in full, instead of every streamed word, and notices politely (a notice stays while the pointer or the focus is on it); the drawn views (the village) list their content in their side panels.',
     say: ['"Which keyboard shortcuts do you have?"', '"Can I use you with a screen reader?"'],
     where: 'docs/KEYBOARD.md lists every key per view.',
     status: () => 'always on',
@@ -241,18 +233,14 @@ const FEATURES = [
 ];
 
 async function facts() {
-  const out = { vault: '', topics: 0, decks: 0, notes: 0, routines: 0, routinesOn: 0, skillCount: 0 };
+  const out = { vault: '', notes: 0, routines: 0, routinesOn: 0, skillCount: 0 };
   const safe = (p) => p.catch(() => null); // a part that cannot be read shows as unknown, never fails the guide
   out.vault = (await safe(require('./obsidian').vaultPath())) || '';
-  const [topics, decks, notes, routines, skills] = await Promise.all([
-    out.vault ? safe(require('./learning').topics()) : null,
-    out.vault ? safe(require('./learning').deckSummaries()) : null,
+  const [notes, routines, skills] = await Promise.all([
     out.vault ? safe(require('./notebook').list()) : null,
     safe(require('./routines').list()),
     safe(require('./skills').list()),
   ]);
-  out.topics = topics?.length || 0;
-  out.decks = decks?.length || 0;
   out.notes = notes?.notes.length || 0;
   out.routines = routines?.length || 0;
   out.routinesOn = routines?.filter((r) => r.enabled).length || 0;

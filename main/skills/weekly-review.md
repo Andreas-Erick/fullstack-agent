@@ -4,9 +4,9 @@ description: Look back on the week, check goals and notes, and plan the week ahe
 triggers: weekly review, review my week, plan my week
 input: nothing
 created: 2026-10-25
-updated: 2026-11-16
+updated: 2027-01-01
 ---
-1. Read this week's daily notes, the notes they wrote this week (vault_list_notes in Notes/ and Inbox/), Active Priorities, learning_overview (if they study) and next week's schedule (calendar_get_events).
+1. Read this week's daily notes, the notes they wrote this week (vault_list_notes in Notes/ and Inbox/), Active Priorities and next week's schedule (calendar_get_events).
 2. Give a short picture of the week: what got done, ideas they wrote down, anything that slipped. Keep it factual and kind.
 3. Ask what they are proud of this week, and what drained them. Wait, and reflect back.
 4. Look at goals and priorities together: still the right ones? Move finished items to Done recently, drop or park what no longer matters (priorities_update).

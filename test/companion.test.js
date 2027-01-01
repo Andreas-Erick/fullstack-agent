@@ -243,7 +243,6 @@ test('which conversations reach devices is projections.reachesDevices: the list,
 
 test('a persona or look change reaches devices as info.changed; unrelated settings do not', async () => {
   const auth = { Authorization: `Bearer ${await pairDevice('Tablet')}` };
-  assert.strictEqual((await fetch(`${base}/js/archdraw.js`)).status, 200, 'the architecture map’s drawing code is served');
   const ctl = new AbortController();
   const res = await fetch(`${base}/api/events`, { headers: auth, signal: ctl.signal });
   const reader = res.body.getReader();
@@ -364,8 +363,10 @@ test('data screens: only paired devices, only while shared; read-only', async ()
   for (const name of ['today', 'learn', 'memories', 'stream', 'notes', 'note', 'world', 'skills', 'routines', 'arch', 'habits', 'habits/log', 'learn/answer']) {
     assert.strictEqual((await post(`/api/data/${name}`, { name: 'Run', done: true }, auth)).status, 404, `a device cannot write through /api/data/${name}`);
   }
-  r = await fetch(`${base}/api/data/habits`, { headers: auth });
-  assert.strictEqual(r.status, 404, 'the habits screen is gone');
+  for (const gone of ['habits', 'learn', 'arch']) {
+    r = await fetch(`${base}/api/data/${gone}`, { headers: auth });
+    assert.strictEqual(r.status, 404, `the ${gone} screen is gone`);
+  }
   r = await fetch(`${base}/api/data/nothing-here`, { headers: auth });
   assert.strictEqual(r.status, 404);
   r = await fetch(`${base}/api/data/__proto__`, { headers: auth });

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Removed: the learning tracker and the vocabulary decks**, with their tools, `/drill`, the phone's Learn tab and the vocabulary cards on its Today screen. Your `Learning/` and `Languages/` notes stay in the vault as ordinary notes. Speaking practice (`/converse`, "let's practice Spanish") stays, and so do `/explain`, `/proof-coach`, `/teach-back`, `/study-session` and `/study-pack`, without the tracker. A copy of `/drill` you edited is kept.
+- **Removed: How Siren works** (the map of the app's own code), its replay, and the Library's Growth, which was built on it; on the phone too.
+- **Inner World**: the Library now grows with what you and Siren read together, the Café with your language practice.
+- **For developers**: `main/skills.js` `RETIRED` removes unedited copies of skills the app no longer ships.
+
 ## 2.7.32 — 2026-12-30
 
 - **The voice follows your headset**: a headset or speakers connected while Siren was running stayed silent (she "talked", the caption moved, nothing was heard), because the window kept playing on the output it had started with. She now moves to the output in use, within a moment and without losing her place.

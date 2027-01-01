@@ -10,14 +10,14 @@ import { checkNow as checkUpdatesNow } from '../updates.js';
 import { save, render } from './core.js';
 import { text, toggle, select, fillSelect, field, folder, card, result, showResult } from './fields.js';
 
-// Learning: language practice. The tracker and decks live in the vault (Learning/, Languages/).
+// Learning: language practice.
 export function learningCard() {
   const langs = [['', 'Off'], ...Object.entries(LANGUAGE_NAMES).filter(([c]) => c !== 'en').map(([c, n]) => [c, n])];
   const englishOnly = /\.en$/i.test(state.settings.stt.localModel) && state.settings.stt.engine === 'local';
   return card(
     'learning',
     'Learning',
-    'Say “help me understand…”, “coach me through this proof” or “let’s study” for understanding-first tutoring; formulas render on screen and are read aloud in words. What you understood, what is shaky and your open questions are kept in <code>Learning/</code> in the vault; vocabulary decks with spaced repetition in <code>Languages/</code>. Skills: <code>/explain</code>, <code>/proof-coach</code>, <code>/teach-back</code>, <code>/study-session</code>, <code>/drill</code>, <code>/converse</code>.',
+    'Say “help me understand…”, “coach me through this proof” or “let’s study” for understanding-first tutoring; formulas render on screen and are read aloud in words. Skills: <code>/explain</code>, <code>/proof-coach</code>, <code>/teach-back</code>, <code>/study-session</code>, <code>/converse</code>.',
     select('learning.practiceLanguage', 'Language practice', langs, { hint: `While on, speech recognition listens for that language and replies are spoken by a voice for it (the “Practice” pill in the title bar ends it). The assistant turns it on when you say “let’s practice French”.${englishOnly ? ' <b>Your speech model is English-only:</b> pick a multilingual one in Voice input.' : ''}` }),
     select('learning.practiceVoice', 'Voice during practice', [['system', 'A Windows voice for that language'], ['assistant', 'The persona’s own voice (if it speaks the language)']], { hint: 'Windows voices for other languages: Windows Settings → Time & language → Speech → Add voices. Natural voices sound best.' }),
   );

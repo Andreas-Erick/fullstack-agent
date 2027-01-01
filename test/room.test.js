@@ -16,8 +16,6 @@ test.after(() => fs.rmSync(ESM, { recursive: true, force: true }));
 
 const PLACES = ['lookout', 'hearth', 'library', 'cafe', 'workshop', 'garden', 'grounds', 'observatory', 'archive', 'stage'];
 const details = {
-  topics: [{ name: 'Linear algebra', understood: 7, shaky: 2 }, { name: 'Thermodynamics', understood: 3, shaky: 4 }],
-  decks: [{ name: 'Spanish', mature: 40, total: 120, due: 9 }, { name: 'Japanese', mature: 2, total: 30, due: 0 }],
   notebooks: [{ name: 'Robotics', done: true, count: 12 }, { name: 'Inbox', done: false, count: 3 }],
   notesToday: ['Arm idea', 'PID tuning'],
   memories: 61,
@@ -48,13 +46,15 @@ test('every place lays out labelled furniture from the data, inside the walls', 
     }
   }
   const lib = room.layout('library', 2, data);
-  assert.strictEqual(lib.stations.filter((s) => s.kind === 'shelf').length, 2, 'a shelf per topic');
-  assert.match(lib.stations[0].info, /7 understood, 2 shaky/);
+  const count = (place, level, kind) => room.layout(place, level, data).stations.filter((s) => s.kind === kind).length;
+  assert.strictEqual(lib.stations.filter((s) => s.kind === 'shelf').length, 6);
+  assert.ok(count('library', 1, 'shelf') < 6 && count('library', 3, 'shelf') > 6, 'more shelves as the Library grows');
+  assert.deepStrictEqual([1, 2, 3].map((l) => count('cafe', l, 'roundtable')), [2, 3, 4], 'a table more per level');
   const ws = room.layout('workshop', 2, data);
   assert.strictEqual(ws.stations.filter((s) => s.kind === 'papers').length, 2, 'a paper stack per recent document');
   assert.strictEqual(ws.stations.find((s) => s.kind === 'papers').doc.path, 'C:/x/Thesis.pdf');
   assert.strictEqual(room.layout('hearth', 1, data).stations.filter((s) => s.kind === 'bed').length, 3, 'a bed per resident');
-  assert.ok(room.layout('library', 1, {}).stations.some((s) => /Nothing tracked/.test(s.info)), 'without data: empty shelves that say so');
+  assert.deepStrictEqual(room.layout('library', 1, {}), room.layout('library', 1, data), 'the same shelves whatever the data');
 });
 
 test('the observatory needs no data: star charts as decoration, furniture about planning', async () => {

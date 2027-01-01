@@ -91,7 +91,7 @@ function requestExtras(settings, pace) {
 const COMPACT_TOOLS = [
   'memory_save', 'memory_search', 'calendar_get_events', 'calendar_add_event',
   'vault_search', 'vault_read_note', 'daily_note_log', 'web_search', 'web_fetch', 'history_search', 'app_guide',
-  'priorities_update', 'learning_overview', 'brain_switch',
+  'priorities_update', 'brain_switch',
 ];
 
 // More tools on request (tool tools_more): what a local model may add to the everyday ones, by the
@@ -103,7 +103,7 @@ const TOOLBOX = {
   memory: ['memory', 'stream'],
   calendar: ['calendar'],
   notes: ['vault'],
-  learning: ['learning', 'practice'],
+  practice: ['practice'],
   routines: ['routines'],
   documents: ['documents'],
   browser: ['browser'],
@@ -118,7 +118,7 @@ const TOOLBOX = {
 // Words that make a group's need obvious, so it is there from the first round (it only ever adds).
 /** @type {Array<[string, RegExp]>} */
 const HINTS = [
-  ['learning', /\b(flash ?cards?|decks?|vocab\w*|study|studying|quiz|learn(ing)?|lernen|karteikarten)\b/i],
+  ['practice', /\b(language|speaking|conversation) practice\b|\bpracti[cs](e|ing) (my |some |speaking )*(spanish|french|german|italian|portuguese|dutch|japanese|chinese|korean|russian|icelandic)\b/i],
   ['routines', /\b(routines?|automatically|every (morning|evening|night|day|week|weekday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|each (morning|evening|day|week))\b/i],
   ['documents', /\b(pdf|documents?|diagrams?|charts?|graph|plot|monitors?|windows?|full ?screen)\b/i],
   ['browser', /\b(website|web ?page|browser|open (the )?(site|page))\b/i],

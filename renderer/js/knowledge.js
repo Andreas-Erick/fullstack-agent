@@ -32,7 +32,6 @@ export function initKnowledge() {
   $('#kbNote').addEventListener('click', follow);
   $('#kbNote').addEventListener('keydown', follow);
   $('#kbObsidian').onclick = () => api.obsidian.openInObsidian(selected || null).catch(toastError);
-  $('#kbGrowth').onclick = () => import('./growth.js').then((m) => m.openGrowth()).catch(toastError);
   $('#kbFolder').onclick = () => api.obsidian.openFolder().catch(toastError);
   // The agent wrote to its vault: refresh if the user is looking at it. An open editor is never replaced
   // under the user; when it is this note that changed, they hear about it.

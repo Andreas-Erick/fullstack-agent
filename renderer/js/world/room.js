@@ -1,6 +1,5 @@
 // Inside a building, seen from above: a flat, outlined "crew quarters" room (the Among Us look) with
-// the place's furniture made of your data (a shelf per learning topic, a table per vocabulary deck, a
-// cabinet per batch of memories, a bed per resident, your recent documents as paper stacks…) and the
+// the place's furniture, much of it made of your data (a cabinet per batch of memories, a bed per resident, your recent documents as paper stacks…) and the
 // residents as little bean-shaped figures who walk between the stations and do things: the active
 // persona at the station of the tool it is using right now, everyone else following their day plan.
 // Pure: layout from data, a small simulation of the walkers, drawing on a 2D context, picking. The
@@ -60,18 +59,14 @@ function grid(items, cols, y0, w, h, gapX, gapY, make) {
 }
 
 const LAYOUTS = {
-  library(d) {
-    const topics = (d.topics || []).slice(0, 12);
-    const items = topics.length ? topics : [{ name: 'Empty shelf', understood: 0, shaky: 0, empty: true }, { name: 'Empty shelf', understood: 0, shaky: 0, empty: true }, { name: 'Empty shelf', understood: 0, shaky: 0, empty: true }];
-    const shelves = grid(items, 6, WALL_TOP + 8, 118, 64, 16, 150, (t, x, y, i) => st('shelf', x, y, 118, 64, { label: short(t.name, 16), info: t.empty ? 'Nothing tracked yet: learn something and a shelf fills.' : `${t.name}: ${t.understood} understood, ${t.shaky} shaky`, fill: t.empty ? 0 : t.understood / Math.max(1, t.understood + t.shaky), books: t.empty ? 0 : Math.min(9, 2 + t.understood), seed: i + 1, verbs: [/read|stud|learn|understand|library|book|shelf/i] }));
+  library(d, data, level) {
+    const shelves = grid(Array.from({ length: 2 + level * 2 }), 6, WALL_TOP + 8, 118, 64, 16, 150, (_, x, y, i) => st('shelf', x, y, 118, 64, { label: 'Shelf', info: 'Books from everything you read together.', fill: 1, books: Math.min(9, 3 + level * 2), seed: i + 1, verbs: [/read|stud|learn|understand|library|book|shelf/i] }));
     const table = st('table', RW / 2 - 110, RH - 220, 220, 90, { label: 'Reading table', info: 'Where she reads, researches and takes notes.', verbs: [/research|read|stud|learn|note|library|book/i] });
     return { floor: 'planks', open: false, stations: [...shelves, table, st('lamp', WALL + 40, RH - 150, 30, 30, { info: 'A reading lamp.' }), st('plant', RW - WALL - 70, RH - 150, 40, 56, { info: 'A fern that likes the quiet.' }), st('rug', RW / 2 - 160, RH - 110, 320, 60, { info: 'A worn rug.', noslot: true })] };
   },
-  cafe(d) {
-    const decks = (d.decks || []).slice(0, 8);
-    const items = decks.length ? decks : [{ name: 'A free table', mature: 0, total: 0, due: 0, empty: true }, { name: 'A free table', mature: 0, total: 0, due: 0, empty: true }];
-    const tables = grid(items, 4, WALL_TOP + 110, 150, 96, 48, 130, (k, x, y, i) => st('roundtable', x, y, 150, 96, { label: short(k.name, 14), info: k.empty ? 'A table waiting for your first vocabulary deck.' : `${k.name}: ${k.total} cards, ${k.mature} mature, ${k.due} due today`, cups: k.empty ? 0 : Math.min(6, 1 + k.due), seed: i + 2, verbs: [/practi|vocab|word|language|caf|coffee|speak|talk/i] }));
-    return { floor: 'checker', open: false, stations: [st('counter', RW / 2 - 170, WALL_TOP + 6, 340, 62, { label: 'Counter', info: 'Strong coffee, many languages.', verbs: [/coffee|order|serve|drink/i], slot: { x: RW / 2, y: WALL_TOP + 100 } }), ...tables, st('plant', WALL + 30, RH - 130, 40, 56, { info: 'A potted olive.' }), st('board', RW - WALL - 200, WALL_TOP + 8, 180, 60, { label: 'Specials', info: decks.length ? `Decks: ${decks.map((k) => k.name).join(', ')}` : 'No decks yet.', lines: decks.slice(0, 3).map((k) => `${short(k.name, 10)} · ${k.due} due`) })] };
+  cafe(d, data, level) {
+    const tables = grid(Array.from({ length: 1 + level }), 4, WALL_TOP + 110, 150, 96, 48, 130, (_, x, y, i) => st('roundtable', x, y, 150, 96, { label: 'A free table', info: 'A table for practicing a language over coffee.', cups: 2, seed: i + 2, verbs: [/practi|vocab|word|language|caf|coffee|speak|talk/i] }));
+    return { floor: 'checker', open: false, stations: [st('counter', RW / 2 - 170, WALL_TOP + 6, 340, 62, { label: 'Counter', info: 'Strong coffee, many languages.', verbs: [/coffee|order|serve|drink/i], slot: { x: RW / 2, y: WALL_TOP + 100 } }), ...tables, st('plant', WALL + 30, RH - 130, 40, 56, { info: 'A potted olive.' }), st('board', RW - WALL - 200, WALL_TOP + 8, 180, 60, { label: 'Specials', info: 'Today’s coffee, in chalk.', lines: ['Espresso', 'Café au lait', 'Kaffi'] })] };
   },
   workshop(d, data) {
     const docs = (data.docs || []).slice(0, 6);
@@ -526,7 +521,7 @@ function station(c, f, s) {
   switch (s.kind) {
     case 'shelf': {
       block(c, P, x, y, w, h, P.wood, P.woodShade, { r: 4, depth: 10 });
-      // Books: the understood ones in accent colours, a gap where things are shaky.
+      // Books: in accent colours.
       const n = s.books;
       for (let i = 0; i < n; i++) {
         const bw = (w - 16) / 9;

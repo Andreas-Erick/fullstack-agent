@@ -27,13 +27,13 @@ const CONNECTORS_URL = 'https://claude.ai/settings/connectors';
 // the Claude connectors worth suggesting for it (none come with the app: docs/CONNECTORS.md).
 const GOALS = [
   { value: 'study', ico: '🎓', title: 'Understanding hard things', desc: 'Math, proofs, science, tech: intuition first, then rigor', template: 'stem-tutor', persona: 'Ada', connectors: ['Wolfram (math you can trust)', 'Consensus (research papers)'] },
-  { value: 'languages', ico: '🗣', title: 'Learning languages', desc: 'Conversation practice, vocabulary with spaced repetition', template: 'polyglot-coach', persona: 'Mira', connectors: ['DeepL (translation)'] },
+  { value: 'languages', ico: '🗣', title: 'Learning languages', desc: 'Conversation practice with gentle corrections', template: 'polyglot-coach', persona: 'Mira', connectors: ['DeepL (translation)'] },
   { value: 'life', ico: '🌱', title: 'Goals and reflection', desc: 'A coach for small steps, plans and weekly reviews', template: 'life-coach', persona: 'Sol', connectors: ['Todoist or TickTick (tasks)', 'Google Calendar'] },
   { value: 'work', ico: '🗂', title: 'Work and projects', desc: 'Notes, documents, schedule, tasks, research', connectors: ['Gmail', 'Google Drive', 'Notion', 'Slack'] },
 ];
 
 // Icons for the tour (main/guide.js FEATURES ids).
-const TOUR_ICONS = { talk: '🎙', personas: '🎭', memory: '🧠', learning: '🎓', languages: '🗣', coaching: '🌱', innerworld: '🏡', routines: '⏰', schedule: '📅', connectors: '🔌', documents: '📄', folders: '📁', 'agent-window': '🌐', architecture: '🏛', performance: '⚡', system: '📊', 'local-brain': '💻', 'switch-brain': '🔀', usage: '⏳', skills: '✨', diagrams: '📐', extensions: '🧩', 'web-code': '💻', remote: '📱', watch: '⌚', keyboard: '⌨', updates: '⬆', safety: '🛡' };
+const TOUR_ICONS = { talk: '🎙', personas: '🎭', memory: '🧠', learning: '🎓', languages: '🗣', coaching: '🌱', innerworld: '🏡', routines: '⏰', schedule: '📅', connectors: '🔌', documents: '📄', folders: '📁', 'agent-window': '🌐', performance: '⚡', system: '📊', 'local-brain': '💻', 'switch-brain': '🔀', usage: '⏳', skills: '✨', diagrams: '📐', extensions: '🧩', 'web-code': '💻', remote: '📱', watch: '⌚', keyboard: '⌨', updates: '⬆', safety: '🛡' };
 
 // How the privacy step opens, by the way through the wizard (onboardcore stepsFor).
 const PRIVACY_LEAD = {
@@ -723,7 +723,7 @@ async function connectStep(s) {
   const parts = [
     el('h2', {}, 'Link Gmail, Calendar and more (optional, later)'),
     el('p', { class: 'muted' }, 'All of this is optional. Skip it with Next; you can link services any time later.'),
-    point('✅', 'Built in, nothing to set up', 'Your schedule, notes, memory, learning tracker, vocabulary decks, web search, documents and PDFs, diagrams, routines and the Inner World all run inside the app. GitHub works once the GitHub CLI is signed in.'),
+    point('✅', 'Built in, nothing to set up', 'Your schedule, notes, memory, web search, documents and PDFs, diagrams, routines and the Inner World all run inside the app. GitHub works once the GitHub CLI is signed in.'),
     point('✨', `${skills.length} skills included`, 'Ready-made workflows such as /explain, /proof-coach, /study-session, /weekly-review and /tour. Add your own, or import more from GitHub, in the Skills view.'),
   ];
   if (claudeBrain) {

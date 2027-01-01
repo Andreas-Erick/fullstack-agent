@@ -83,8 +83,6 @@ const STATIC = {
   '/js/world/sprites.js': 'renderer/js/world/sprites.js',
   '/js/world/season.js': 'renderer/js/world/season.js',
   '/js/world/whereabouts.js': 'renderer/js/world/whereabouts.js',
-  // The Architecture map's drawing code (app code, no data), so a tablet draws the same map.
-  '/js/archdraw.js': 'renderer/js/archdraw.js',
 };
 // The village's rendered art (renderer/assets/world: WebP sprites and their manifest; CC0, no data).
 const WORLD_ART = /^\/assets\/world\/([\w.-]+\.(webp|json))$/;
@@ -127,7 +125,7 @@ const streams = new Set(); // { res, deviceId }
 const openApprovals = new Map(); // approval id -> request; only these can be answered remotely (never secret or recording prompts)
 const turnOwners = new Map(); // requestId -> deviceId
 const running = synccore.runningTurns(); // turns not finished yet, so a device that (re)opens a conversation can follow them
-// What changed on the computer (a note, a deck, the schedule…), told to devices as screen names, coalesced.
+// What changed on the computer (a note, a memory, the schedule…), told to devices as screen names, coalesced.
 const dataTopics = synccore.coalescer((topics) => publish('data:changed', { topics }));
 const rateTimes = new Map(); // `${bucket}:${deviceId}` -> [timestamps]
 
@@ -762,7 +760,6 @@ async function schedule(url, res) {
 // user shares them (remote.shareData, a switch only they change), and rate-limited per device.
 const DATA_GET = {
   today: () => data.today(),
-  learn: () => data.learn(),
   memories: (url) => data.memories(url.searchParams.get('q') || ''),
   stream: () => data.stream(),
   notes: (url) => data.notes(url.searchParams.get('q') || ''),
@@ -770,7 +767,6 @@ const DATA_GET = {
   world: () => data.world(),
   skills: () => data.skills(),
   routines: () => data.routines(),
-  arch: () => data.arch(),
 };
 
 async function dataRoute(req, res, url, device) {

@@ -1,6 +1,6 @@
 // The vault's links, pure (linkindex.js does the reading): [[wikilinks]] in a note, resolved to notes the
-// way Obsidian does it, and the index of links and backlinks over every note. Used for the Growth map's
-// edges (replay.js), the backlinks under a note in the Vault view, and the vault_links tool.
+// way Obsidian does it, and the index of links and backlinks over every note. Used for the
+// backlinks under a note in the Library and the vault_links tool.
 
 /** The link targets written in a note: [[Target]], [[Target|alias]], [[Target#Heading]], ![[embeds]].
  *  Links inside code (fenced blocks and `inline code`) are not links. */
@@ -96,14 +96,4 @@ function relinkNote(index, notePath, before, after) {
   return { links, backlinks, unresolved: index.unresolved + after.unresolved - before.unresolved, notes: index.notes };
 }
 
-/** The links as map edges between notes on a vault map (replaycore.vaultMap): f:<path> → f:<path>. */
-function edges(links, present) {
-  const out = [];
-  for (const [from, list] of Object.entries(links || {})) {
-    if (!present.has(from)) continue;
-    for (const to of list) if (present.has(to)) out.push({ from: `f:${from}`, to: `f:${to}`, kind: 'link', count: 1, labels: [] });
-  }
-  return out;
-}
-
-module.exports = { linksOf, resolver, linkNote, build, relinkNote, edges };
+module.exports = { linksOf, resolver, linkNote, build, relinkNote };

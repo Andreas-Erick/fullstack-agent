@@ -151,9 +151,10 @@ test('a question about the user’s own situation is not a request to change it'
 test('tool hints: the obvious group from the first round', () => {
   const personas = ['Captain Vega', 'Ada'];
   const cases = {
-    'quiz me on my Spanish vocab': ['learning'],
-    // What many people call their vocabulary cards.
-    'test me on my Spanish flash cards': ['learning'],
+    'let’s do some Spanish conversation practice': ['practice'],
+    'I want to practice my Icelandic': ['practice'],
+    'practise French with me': ['practice'],
+    'I should practice the piano more': [],
     'every morning give me a briefing': ['routines'],
     'make a PDF of my notes': ['documents', 'notes'],
     'open the website of my university': ['browser'],
@@ -180,7 +181,7 @@ test('the toolbox and the hints name real tool groups; the everyday tools exist'
   assert.ok(TOOLS.length > 100, `read ${TOOLS.length} tools`);
   const groups = new Set(TOOLS.map((t) => t.group));
   for (const [box, list] of Object.entries(core.TOOLBOX)) for (const g of list) assert.ok(groups.has(g), `TOOLBOX.${box}: no tool group ${g}`);
-  for (const box of ['learning', 'routines', 'documents', 'browser', 'looks', 'github', 'skills', 'diagnostics', 'notes', 'calendar', 'memory', 'voice']) {
+  for (const box of ['practice', 'routines', 'documents', 'browser', 'looks', 'github', 'skills', 'diagnostics', 'notes', 'calendar', 'memory', 'voice']) {
     assert.ok(core.TOOLBOX[box], `a hint names ${box}, which the toolbox does not have`);
   }
   const names = new Set(TOOLS.map((t) => t.name));
@@ -197,7 +198,7 @@ test('read-only tools: no tool that changes anything counts as one (a hand-over 
   assert.deepStrictEqual(misread, []);
   // …and the lookups are read-only, so a turn that only looked can still be handed over.
   const lookups = ['memory_search', 'memory_get', 'calendar_get_events', 'calendar_list_entries', 'vault_read_note', 'vault_search', 'vault_list_notes', 'vault_links',
-    'web_search', 'web_fetch', 'app_guide', 'learning_overview', 'history_search', 'stream_recall',
+    'web_search', 'web_fetch', 'app_guide', 'history_search', 'stream_recall',
     'brain_options', 'routine_list', 'persona_list', 'code_read_file', 'code_search', 'code_grep', 'code_map', 'code_outline', 'find_document', 'browser_read', 'browser_look',
     'skill_file', 'github_issues', 'github_pull_requests', 'github_read_file', 'diagnose', 'analyze_errors', 'look_at_screen', 'tools_more'];
   for (const n of lookups) {

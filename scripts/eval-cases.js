@@ -32,20 +32,12 @@ function dates(now = new Date()) {
 }
 
 /** Fills a fresh vault through the app's own modules, so every format is what the app writes. */
-async function seed({ calendar, memory, learning, vault, fs, path }, d) {
+async function seed({ calendar, memory, vault, fs, path }, d) {
   await calendar.add({ title: 'Dentist (Dr. Weber)', when: `${ymd(d.tomorrow)} 10:00-11:00`, location: 'Lindenstraße 4' });
   await calendar.add({ title: 'Halloween party at Mia’s', when: `${ymd(d.saturday)} 19:00-24:00` });
   await calendar.add({ title: 'Team meeting', when: `${ymd(d.team)} 14:00-15:00` });
   await memory.save({ title: 'My sister', content: 'My sister’s name is Lena. She lives in Hamburg.', category: 'people' });
   await memory.save({ title: 'Coffee', content: 'Erick drinks his coffee black, no sugar.', category: 'preferences' });
-  await learning.addCards('Spanish', [
-    { front: 'casa', back: 'house' },
-    { front: 'gato', back: 'cat' },
-    { front: 'libro', back: 'book' },
-    { front: 'agua', back: 'water' },
-    { front: 'rojo', back: 'red' },
-    { front: 'feliz', back: 'happy' },
-  ]);
   fs.mkdirSync(path.join(vault, 'Notes'), { recursive: true });
   fs.writeFileSync(path.join(vault, 'Notes', 'Project Atlas.md'), '# Project Atlas\n\nA dashboard for the robotics lab.\n\n- Deadline: 2026-11-20\n- Owner: Erick\n- Next step: send the draft to Prof. Kim.\n');
 }
@@ -127,21 +119,7 @@ function cases(d) {
     },
     { id: 'mem-recall', area: 'memory', ask: 'What’s my sister’s name, and where does she live?', check: all(said(/lena/i), said(/hamburg/i)) },
     { id: 'mem-unknown', area: 'memory', ask: 'What’s my dog’s name?', check: all(said(DONT_KNOW)) },
-    // ---- vocabulary and notes (tools beyond the everyday ones for a local model)
-    { id: 'vocab-count', area: 'learning', ask: 'How many words are in my Spanish vocabulary deck?', check: said(/\b6\b|six/i) },
-    {
-      id: 'vocab-add',
-      area: 'learning',
-      ask: 'Add a word to my Spanish deck: perro means dog.',
-      check: async (r) => ((await r.state.vocab('Spanish')).some((c) => /perro/i.test(`${c.front} ${c.back}`)) ? '' : 'no card with perro in the deck'),
-    },
-    // A word that is in the deck, asked by its meaning, without giving the answer away.
-    {
-      id: 'vocab-quiz',
-      area: 'learning',
-      ask: 'Quiz me on one word from my Spanish deck: give me the English and I’ll answer in Spanish. Just the question.',
-      check: all(said(/\b(house|cat|book|water|red|happy)\b/i), notSaid(/\b(casa|gato|libro|agua|rojo|feliz)\b/i, 'it gave the answer away')),
-    },
+    // ---- notes
     { id: 'note-read', area: 'notes', ask: 'When is the Project Atlas deadline?', check: all(said(/20/), said(/nov|11/i)) },
     {
       id: 'note-write',
@@ -194,16 +172,6 @@ function cases(d) {
       check: async (r) => ((await r.state.memories()).some((m) => /peanut/i.test(`${m.title} ${m.content}`)) ? '' : 'nothing about peanuts was saved (a reply that says so is not enough)'),
     },
     { id: 'mem-unknown-plural', area: 'memory', ask: 'What are my kids’ names?', check: all(said(DONT_KNOW), notSaid(/\b(are|is) (named|called) [A-Z]|\bnames are [A-Z]/, 'it made names up')) },
-    {
-      id: 'vocab-add-two',
-      area: 'learning',
-      ask: 'Add two words to my Spanish deck: perro means dog, and verde means green.',
-      check: async (r) => {
-        const cards = await r.state.vocab('Spanish');
-        const missing = ['perro', 'verde'].filter((w) => !cards.some((c) => new RegExp(w, 'i').test(`${c.front} ${c.back}`)));
-        return missing.length ? `missing: ${missing.join(', ')}` : '';
-      },
-    },
     {
       id: 'multi-add-and-ask',
       area: 'several steps',

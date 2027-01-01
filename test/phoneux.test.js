@@ -142,7 +142,7 @@ test('phone styles: theme colours only, 16 px search text, 48 px controls', () =
   const colours = [...css.matchAll(/(?:^|[;{\s])(?:color|background|background-color|border(?:-\w+)?-color|border)\s*:[^;}]*#(?:fff|000|ffffff|000000)\b/gim)];
   assert.deepStrictEqual(colours.map((m) => m[0].trim()), [], 'no #fff / #000 text, background or border colours');
   assert.match(css, /\.input\.search \{[^}]*font-size: 16px/);
-  for (const sel of ['\\.send \\{ width: 48px; height: 48px', '\\.mic \\{ width: 48px; height: 48px', '\\.jump \\{[^}]*width: 48px; height: 48px', '\\.arch-tool \\{ width: 48px; height: 48px', '\\.icon-btn \\{ width: 48px; height: 48px']) assert.match(css, new RegExp(sel), sel);
+  for (const sel of ['\\.send \\{ width: 48px; height: 48px', '\\.mic \\{ width: 48px; height: 48px', '\\.jump \\{[^}]*width: 48px; height: 48px', '\\.icon-btn \\{ width: 48px; height: 48px']) assert.match(css, new RegExp(sel), sel);
   assert.doesNotMatch(css, /\.sched-row\.past \{ opacity/, 'past entries step their colour down instead of fading');
   assert.match(css, /width: max\(100%, 48px\); height: max\(100%, 48px\)/, 'compact controls get a 48 px touch area');
 });
