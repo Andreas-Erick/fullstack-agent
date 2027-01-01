@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The phone keeps its connection while you talk**: every message, and every change on the computer, made the phone drop its live connection for a second or more, in the middle of the reply. A reply that finished in that moment was shown late and never read aloud. This affected every phone and tablet since 2.7.13; the phone gets the fix from the computer, without a new app.
+- **An event the phone can't show no longer counts as a lost connection**: it says that something went wrong, and the connection stays.
 - **Removed: the learning tracker and the vocabulary decks**, with their tools, `/drill`, the phone's Learn tab and the vocabulary cards on its Today screen. Your `Learning/` and `Languages/` notes stay in the vault as ordinary notes. Speaking practice (`/converse`, "let's practice Spanish") stays, and so do `/explain`, `/proof-coach`, `/teach-back`, `/study-session` and `/study-pack`, without the tracker. A copy of `/drill` you edited is kept.
 - **Removed: How Siren works** (the map of the app's own code), its replay, and the Library's Growth, which was built on it; on the phone too.
 - **Inner World**: the Library now grows with what you and Siren read together, the Café with your language practice.
