@@ -1,5 +1,5 @@
 // The rail's More menu (spec #17): the places people open less often (Face, Skills & routines, Inner World,
-// Library, How Siren works, Changes Siren made to itself), one click away. A real menu: the button says
+// Library, Changes Siren made to itself), one click away. A real menu: the button says
 // whether it is open, ↑ ↓ Home End move between the items, Esc (or Tab, a click outside, a choice) closes
 // it and Esc gives the focus back to the button. The items are .rail-btn with their data-view, so app.js's
 // rail wiring opens their view and nav.js marks the current one (and the More button while one is open).

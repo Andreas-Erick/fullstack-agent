@@ -586,41 +586,6 @@ body:not(.wide):not(.face-full).view-panel .face-wrap, body:not(.wide).view-pane
 .world-room-tip b { color: var(--accent); }
 .world-info { display: flex; flex-direction: column; gap: 12px; }
 
-/* The Architecture map (screens.js arch(), drawn by /js/archdraw.js): the canvas, its two buttons, the
-   crumbs of where you are, and the cards below it. */
-.arch-wrap { position: relative; height: 52vh; height: 52dvh; min-height: 260px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: var(--bg); flex: none; }
-.arch-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-.arch-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
-.arch-tool { width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--accent); display: grid; place-items: center; }
-.arch-tool svg { width: 20px; height: 20px; }
-.arch-crumbs { position: absolute; left: 8px; right: 54px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 12px; pointer-events: none; }
-.arch-crumbs button { pointer-events: auto; border: 1px solid transparent; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--muted); padding: 3px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; max-width: 46vw; min-width: 0; }
-.arch-crumbs button span { display: block; overflow: hidden; text-overflow: ellipsis; } /* the button stays unclipped for its touch area */
-.arch-crumbs button:last-child { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.arch-crumbs .sep { color: var(--muted); }
-.arch-info { display: flex; flex-direction: column; gap: 12px; }
-.arch-name { margin: 0; font-size: 20px; }
-.arch-path { gap: 4px; }
-.arch-file { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.arch-chip { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
-.arch-lesson { border: 1px solid color-mix(in srgb, var(--accent2) 40%, transparent); border-left: 3px solid var(--accent2); background: color-mix(in srgb, var(--accent2) 8%, transparent); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.arch-lesson b { font-size: 12.5px; color: var(--accent2); }
-.arch-conn { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font-size: 14px; text-align: left; }
-.arch-conn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arch-conn small { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.arch-syms { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, 'SF Mono', 'Roboto Mono', monospace; font-size: 12px; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
-.arch-syms li { display: grid; grid-template-columns: 62px 1fr 36px; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); color: var(--muted); }
-.arch-syms li .n { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arch-syms li.pub .n { font-weight: 700; color: var(--ok); }
-.arch-syms .k { font-size: 10.5px; }
-.arch-syms .l { text-align: right; }
-.arch-c4 { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.arch-kinds { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.arch-kindrow { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
-.arch-kindrow .arch-swatch { display: none; }
-.arch-kindrow span { grid-column: 2; }
-.card h4 { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-body.wide .arch-wrap { height: 46vh; height: 46dvh; }
 :is(.fx-hud, .fx-subtle) .card h3, :is(.fx-hud, .fx-subtle) .tabs button span { font-family: var(--mono); }
 .fx-hud .card { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 18%, transparent); }
 .card .md h1, .card .md h2 { font-size: 17px; margin: 10px 0 4px; }
@@ -831,20 +796,16 @@ body.wide:not(.face-full) .face-wrap { background: radial-gradient(ellipse at 50
 
 /* Compact inline controls keep their look; an invisible area around each takes the touch. */
 .btn.small { min-height: 0; }
-:is(.btn.small, .act, .banner-x, .banner-btn, .sched-today, .arch-crumbs button, .chip.arch-chip, .reply-help summary, .err-details summary, .toast-btn) { position: relative; }
-:is(.btn.small, .act, .banner-x, .banner-btn, .sched-today, .arch-crumbs button, .chip.arch-chip, .reply-help summary, .err-details summary, .toast-btn)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: max(100%, 48px); transform: translate(-50%, -50%); }
+:is(.btn.small, .act, .banner-x, .banner-btn, .sched-today, .reply-help summary, .err-details summary, .toast-btn) { position: relative; }
+:is(.btn.small, .act, .banner-x, .banner-btn, .sched-today, .reply-help summary, .err-details summary, .toast-btn)::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 48px); height: max(100%, 48px); transform: translate(-50%, -50%); }
 /* The architecture's chips and crumbs: 36 px tall, their wrapped rows 12 px apart, so the 48 px touch
    areas (6 px past each edge) never reach over the row above. */
-.chip.arch-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; font-size: 12px; }
-.row:has(> .chip.arch-chip) { row-gap: 12px; }
-.arch-crumbs { row-gap: 12px; }
-.arch-crumbs button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; }
 
 /* Every touch target answers the finger: a quick press-in and a little light. Not with motion reduced. */
-:is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .arch-tool, .arch-conn, .arch-crumbs button, .chip.arch-chip, .toast-btn, .banner-btn, .banner-x, .suggestion, .act) { transition: transform 0.1s ease-out; }
-:is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .arch-tool, .arch-conn, .arch-crumbs button, .chip.arch-chip, .toast-btn, .banner-btn, .banner-x, .suggestion, .act):active:not(:disabled) { transform: scale(0.97); filter: brightness(1.15); }
-.fx-still :is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .arch-tool, .arch-conn, .arch-crumbs button, .chip.arch-chip, .toast-btn, .banner-btn, .banner-x, .suggestion, .act):active { transform: none; }
-@media (prefers-reduced-motion: reduce) { :is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .arch-tool, .arch-conn, .arch-crumbs button, .chip.arch-chip, .toast-btn, .banner-btn, .banner-x, .suggestion, .act):active { transform: none; } }
+:is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .toast-btn, .banner-btn, .banner-x, .suggestion, .act) { transition: transform 0.1s ease-out; }
+:is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .toast-btn, .banner-btn, .banner-x, .suggestion, .act):active:not(:disabled) { transform: scale(0.97); filter: brightness(1.15); }
+.fx-still :is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .toast-btn, .banner-btn, .banner-x, .suggestion, .act):active { transform: none; }
+@media (prefers-reduced-motion: reduce) { :is(.btn, .send, .mic, .conv, .sched-day, .sched-today, .toast-btn, .banner-btn, .banner-x, .suggestion, .act):active { transform: none; } }
 
 /* A script error on a screen: the plain sentence, its own words folded away (screens.js details). */
 .err-details { max-width: 100%; font-size: 12px; color: var(--muted); text-align: left; }

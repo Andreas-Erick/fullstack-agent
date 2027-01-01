@@ -31,7 +31,6 @@ import { initSkills, refresh as refreshSkills } from './skills.js';
 import { initNotes, refresh as refreshNotes, openDump, newNote } from './notes.js';
 import { initRoutines, refresh as refreshRoutines } from './routines.js';
 import { initInnerWorld, refresh as refreshInnerWorld } from './innerworld.js';
-import { initArchMap, refresh as refreshArchMap } from './archmap.js';
 import { initLayout, applyLayout, setLayout, zoomBy, setZoom, toggleAppFullscreen, setFullscreen, isFullscreen } from './layout.js';
 import { applyTheme } from './theme.js';
 import { switchPersona } from './personas.js';
@@ -105,7 +104,6 @@ async function boot() {
       if (name === 'skills') (refreshSkills(), refreshRoutines());
       if (name === 'notes') refreshNotes();
       if (name === 'world') requestAnimationFrame(() => refreshInnerWorld());
-      if (name === 'arch') requestAnimationFrame(() => refreshArchMap());
       if (name === 'chat') requestAnimationFrame(() => miniFace.resize());
       if (name === 'face') requestAnimationFrame(() => bigFace.resize());
       if (name !== 'face' && document.body.classList.contains('fullscreen-face')) exitFullscreen();
@@ -123,7 +121,6 @@ async function boot() {
   start('notes', initNotes, 'notes');
   start('routines', initRoutines, 'skills');
   start('world', initInnerWorld, 'world');
-  start('architecture', initArchMap, 'arch');
   start('layout', () => initLayout({ miniFace }));
   start('remote', initRemote);
   start('usage', initUsage);

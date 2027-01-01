@@ -83,8 +83,6 @@ const STATIC = {
   '/js/world/sprites.js': 'renderer/js/world/sprites.js',
   '/js/world/season.js': 'renderer/js/world/season.js',
   '/js/world/whereabouts.js': 'renderer/js/world/whereabouts.js',
-  // The Architecture map's drawing code (app code, no data), so a tablet draws the same map.
-  '/js/archdraw.js': 'renderer/js/archdraw.js',
 };
 // The village's rendered art (renderer/assets/world: WebP sprites and their manifest; CC0, no data).
 const WORLD_ART = /^\/assets\/world\/([\w.-]+\.(webp|json))$/;
@@ -770,7 +768,6 @@ const DATA_GET = {
   world: () => data.world(),
   skills: () => data.skills(),
   routines: () => data.routines(),
-  arch: () => data.arch(),
 };
 
 async function dataRoute(req, res, url, device) {

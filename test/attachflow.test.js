@@ -69,7 +69,7 @@ test('chat.js: every message goes through the outbox, which alone decides with s
   const outbox = read('renderer/js/outbox.js');
   assert.strictEqual(outbox.split('sendPlan(').length, 2, 'one sendPlan call, for every source');
   // Suggestions, skill runs, the Arch and Inner World views and setup call send() without attach.
-  for (const rel of ['renderer/js/skills.js', 'renderer/js/archmap.js', 'renderer/js/innerworld.js', 'renderer/js/setup.js']) assert.ok(!/attach:\s*true/.test(read(rel)), rel);
+  for (const rel of ['renderer/js/skills.js', 'renderer/js/innerworld.js', 'renderer/js/setup.js']) assert.ok(!/attach:\s*true/.test(read(rel)), rel);
 });
 
 test('the window hands main bytes, never a path', () => {

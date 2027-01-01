@@ -1,13 +1,11 @@
-// A history replay over an architecture map (renderer/js/archdraw.js; the Inner World's timelapse uses it
-// too, with a place per "file" and its level as the "lines"): the commits of a git history
-// (main/replay.js) played in order, so files appear, grow and glow as they are touched. The state
-// machine (which files exist at the replayed moment, how warm each one still is) is separate from the
-// control bar, so the Architecture view and the vault's Growth replay share both.
+// The Inner World's timelapse: a history (main/worldcore.js timelapse) played step by step, with a place
+// per "file" and its level as the "lines". The state machine (what exists at the replayed moment, how
+// warm each one still is) is separate from the control bar.
 import { el } from './util.js';
 
 const COOL_MS = 1600; // how long a touched file stays warm
-const TONES = { self: 'c3', revert: 'warn', release: 'ok', baseline: 'c2', manual: 'c1', growth: 'ok' };
-export const KIND_WORDS = { self: 'Siren changed herself', revert: 'Reverted', release: 'Release', baseline: 'The beginning', manual: 'By hand', growth: 'Growth' };
+const TONES = { baseline: 'c2', growth: 'ok' };
+const KIND_WORDS = { baseline: 'The beginning', growth: 'Growth' };
 
 /**
  * commits: [{ sha, at, author, subject, kind, files: [{ path, status, added, removed }] }], oldest first.

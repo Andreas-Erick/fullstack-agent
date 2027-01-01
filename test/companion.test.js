@@ -243,7 +243,6 @@ test('which conversations reach devices is projections.reachesDevices: the list,
 
 test('a persona or look change reaches devices as info.changed; unrelated settings do not', async () => {
   const auth = { Authorization: `Bearer ${await pairDevice('Tablet')}` };
-  assert.strictEqual((await fetch(`${base}/js/archdraw.js`)).status, 200, 'the architecture map’s drawing code is served');
   const ctl = new AbortController();
   const res = await fetch(`${base}/api/events`, { headers: auth, signal: ctl.signal });
   const reader = res.body.getReader();

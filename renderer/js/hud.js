@@ -95,7 +95,7 @@ export function initHud() {
 // body.fx-rest :is(…) rule, or it stays hidden while the window rests (these are, via .hud-cascade *).
 const CASCADE = '.mem-card, .skill-card, .routine-row, .note-item, .kb-item, .evo-item, .conv-item, .settings > .card, .docs-recent li, .cal-cell, .kb-note, .evo-detail, .doc-viewer, .kb-list, .evo-list, .docs-recent, .cal-side > *, .world-scene, .world-res, .stream-row, .gs-card';
 const GLYPHS = '#%&@$*+=<>/\\|[]{}01ΔΣΞΛ';
-const viewTitle = (v) => v.querySelector('.view-head h2, .arch-head h2, .world-head h2');
+const viewTitle = (v) => v.querySelector('.view-head h2, .world-head h2');
 
 // At the full HUD level each view's title gets a system code from its place in the rail and the More
 // menu: "SYS.04 // MEMORIES". At subtle and off the title stands alone (a code read like an error there).

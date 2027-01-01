@@ -51,7 +51,7 @@ test('what gets you out of a broken start comes first: the rail, notices, approv
 test('every view a part names is on the page, so its error has somewhere to show', () => {
   const html = fs.readFileSync(path.join(ROOT, 'renderer/index.html'), 'utf8');
   const views = [...body.matchAll(/start\('[^']+', [^,]+, '([a-z]+)'\)/g)].map((x) => x[1]);
-  assert.ok(views.length >= 12, `found ${views.length} views`);
+  assert.ok(views.length >= 11, `found ${views.length} views`);
   for (const v of views) assert.ok(html.includes(`id="view-${v}"`), `index.html has no #view-${v}`);
 });
 

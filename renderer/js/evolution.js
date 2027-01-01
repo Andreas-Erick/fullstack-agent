@@ -1,6 +1,5 @@
 // Evolution view: the history of changes the agent made to its own code, with diff, revert and restore.
 import { $, api, el, timeAgo, toast, toastError, toastActions, confirmDialog, promptDialog, escapeHtml, on } from './util.js';
-import { switchView } from './nav.js';
 import { firstStep } from './firststep.js';
 
 let selected = null;
@@ -11,8 +10,6 @@ export function initEvolution() {
   $('#evoReload').onclick = () => api.self.reload();
   // The app quits and starts again: unsaved typing elsewhere would go, so it asks first.
   $('#evoRestart').onclick = async () => (await confirmDialog('Restart the app?', 'Siren closes and starts again. A reply being written is stopped.', 'Restart', false)) && api.self.restart();
-  // The history as a film: the Architecture view replays every commit on the map (renderer/js/replay.js).
-  $('#evoReplay').onclick = () => switchView('arch', 'replay');
 
   // Changes recorded at the end of a turn (main process) or by the agent's self_change_commit tool.
   api.on('self:event', (ev) => {

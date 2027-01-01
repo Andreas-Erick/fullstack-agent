@@ -11,7 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const html = read('renderer/index.html');
 
 const RAIL = ['Chat', 'Notes', 'Calendar', 'Memories', 'Documents', 'More', 'Settings'];
-const MORE = [['face', 'Face'], ['skills', 'Skills & routines'], ['world', 'Inner World'], ['knowledge', 'Library'], ['arch', 'How Siren works'], ['evolution', 'Changes Siren made to itself']];
+const MORE = [['face', 'Face'], ['skills', 'Skills & routines'], ['world', 'Inner World'], ['knowledge', 'Library'], ['evolution', 'Changes Siren made to itself']];
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const block = (open, close) => {

@@ -1,5 +1,5 @@
 // The vault's [[wikilinks]]: parsing and resolving (main/linkcore.js), the index that follows edits
-// (main/linkindex.js), and the edges on the vault map (main/replaycore.js vaultMap).
+// (main/linkindex.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -32,15 +32,6 @@ test('the index: links, backlinks, unresolved; no self-links or duplicates', () 
   assert.deepStrictEqual(idx.links, { 'A.md': ['B.md'], 'B.md': ['A.md'], 'C.md': ['B.md'] });
   assert.deepStrictEqual(idx.backlinks['B.md'], ['A.md', 'C.md']);
   assert.strictEqual(idx.unresolved, 1);
-  assert.deepStrictEqual(core.edges(idx.links, new Set(['A.md', 'B.md'])).map((e) => `${e.from}>${e.to}`), ['f:A.md>f:B.md', 'f:B.md>f:A.md']);
-});
-
-test('the vault map carries the links as edges', () => {
-  stub({ './logger': quietLog });
-  const replaycore = load('main/replaycore.js');
-  const map = replaycore.vaultMap(['A.md', 'Notes/B.md'], { links: { 'A.md': ['Notes/B.md'], 'Gone.md': ['A.md'] } });
-  assert.deepStrictEqual(map.edges.map((e) => [e.from, e.to, e.kind]), [['f:A.md', 'f:Notes/B.md', 'link']]);
-  assert.strictEqual(map.stats.connections, 1);
 });
 
 test('the index follows the vault: new, changed and removed notes', async () => {

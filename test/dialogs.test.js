@@ -695,10 +695,10 @@ test('approvals, secrets and recordings use their own layer and hold the focus',
   assert.match(fnBody(src, 'initApprovals'), /key !== 'Escape'[\s\S]*state\.playing[\s\S]*stopImmediatePropagation/, 'Esc answers no, after the voice is silenced');
 });
 
-test('the #modal checks go through dialogOpen(); only util.js and growth.js read #modal', () => {
+test('the #modal checks go through dialogOpen(); only util.js reads #modal', () => {
   const dir = path.join(ROOT, 'renderer/js');
   for (const f of fs.readdirSync(dir).filter((x) => /\.m?js$/.test(x))) {
-    if (f === 'util.js' || f === 'growth.js') continue;
+    if (f === 'util.js') continue;
     assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /['"]#modal['"]|getElementById\(['"]modal['"]\)/, f);
   }
   assert.doesNotMatch(settingsSource(), /['"]#modal['"]|getElementById\(['"]modal['"]\)/, 'renderer/js/settings/');

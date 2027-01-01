@@ -244,7 +244,7 @@ test('every data route the phone calls exists on the server', () => {
   // Up to the call's first ")": a POST's options come before it, and two calls on one line stay apart.
   const calls = [...screens.matchAll(/api\([`']\/api\/data\/([a-z/]+?)(?:[?`'$]|\/\$)([^)]*)/g)];
   const found = new Set(calls.map((m) => m[1].replace(/\/$/, '')));
-  for (const n of ['today', 'learn', 'memories', 'notes', 'skills', 'routines', 'note', 'arch']) assert.ok(found.has(n), `the test no longer sees the phone's call to ${n}`);
+  for (const n of ['today', 'learn', 'memories', 'notes', 'skills', 'routines', 'note']) assert.ok(found.has(n), `the test no longer sees the phone's call to ${n}`);
   for (const m of calls) {
     const name = m[1].replace(/\/$/, '');
     const post = /method: 'POST'/.test(m[2]);
@@ -341,7 +341,7 @@ test('Android Back: any mix of layers and views follows the same order (seeded)'
     if (!s.tabs.includes(s.view)) return 'more';
     return s.wide ? null : 'chat';
   };
-  const VIEWS = ['chat', 'sched', 'today', 'notes', 'learn', 'more', 'world', 'arch', 'memory', 'skills', '', 'xyz'];
+  const VIEWS = ['chat', 'sched', 'today', 'notes', 'learn', 'more', 'world', 'memory', 'skills', '', 'xyz'];
   const ALLOWED = new Set(['offline', 'drawer', 'face', 'screen', 'chat', 'more', null]);
   const seed = 20261118;
   const rnd = mulberry32(seed);

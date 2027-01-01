@@ -59,7 +59,7 @@ export const state = {
   transcribing: false,
   playing: false,
   name: 'Siren',
-  view: 'chat', // chat | sched | a screen from screens.js (today, learn, memory, notes, world, arch, skills, more)
+  view: 'chat', // chat | sched | a screen from screens.js (today, learn, memory, notes, world, skills, more)
   info: null, // the computer's /api/info
   client: '', // the phone client's version this page was loaded as (/api/info client)
   calendar: false,

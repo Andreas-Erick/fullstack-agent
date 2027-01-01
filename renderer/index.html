@@ -103,9 +103,6 @@
         <button class="rail-btn more-item" data-view="knowledge" role="menuitem" tabindex="-1" title="Library: every file Siren keeps, to browse and read" aria-label="Library">
           <svg viewBox="0 0 24 24"><path d="M12 2l8 5v10l-8 5-8-5V7z" /><path d="M12 12l8-5M12 12v10M12 12L4 7" /></svg><span>Library</span>
         </button>
-        <button class="rail-btn more-item" data-view="arch" role="menuitem" tabindex="-1" title="How Siren works: the app, part by part" aria-label="How Siren works">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="5" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="8.5" y="16" width="7" height="5" rx="1" /><path d="M6.5 8v3.5h11V8M12 11.5V16" /></svg><span>How Siren works</span>
-        </button>
         <button class="rail-btn more-item" data-view="evolution" role="menuitem" tabindex="-1" title="Changes Siren made to itself: inspect, revert or restore them" aria-label="Changes Siren made to itself">
           <svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="12" r="2" /><path d="M6 7v10M6 12c0-3 3-5 6-5h1a5 5 0 0 1 5 5" /></svg><span>Changes Siren made to itself</span>
         </button>
@@ -298,7 +295,6 @@
             <h2 class="display" id="kbTitle">Library</h2>
             <div class="actions">
               <input class="input search" id="kbSearch" placeholder="Search the Library…" aria-label="Search the Library" />
-              <button class="btn" id="kbGrowth" title="Watch the Library grow: every note appearing in its folder, from the first day to today">🌱 Growth</button>
               <button class="btn" id="kbObsidian" title="Open the Library folder in the Obsidian app">◆ Open in Obsidian</button>
               <button class="btn" id="kbFolder">📁 Folder</button>
             </div>
@@ -386,31 +382,6 @@
           </div>
         </section>
 
-        <!-- ============ ARCHITECTURE (map of the app's own code, renderer/js/archmap.js) ============ -->
-        <section class="view" id="view-arch">
-          <div class="arch-head">
-            <h2 class="display">How Siren works</h2>
-            <nav class="arch-crumbs" id="archCrumbs" aria-label="Where you are"></nav>
-            <div class="actions">
-              <input class="input search arch-search" id="archSearch" placeholder="Find a part…" list="archFind" spellcheck="false" />
-              <datalist id="archFind"></datalist>
-              <button class="btn" id="archFit" title="Show everything (0)">⤢ Fit</button>
-              <button class="btn" id="archReplay" title="Watch the code's history: files appear and grow commit by commit, self-changes marked (R)">▶ Replay</button>
-              <button class="btn" id="archLearn" title="How to read this map, and the design principles behind it (L)">🎓 Learn</button>
-              <button class="btn primary" id="archRebuild" title="Scan the code again and redraw the map">⟳ Rebuild</button>
-            </div>
-          </div>
-          <div class="arch-body">
-            <canvas class="arch-canvas" id="archCanvas" aria-label="Architecture map: scroll to zoom into a part, drag to move, click for details"></canvas>
-            <div class="replay-slot" id="archTimeline"></div>
-            <div class="arch-legend glass" id="archLegend"></div>
-            <canvas class="arch-mini glass" id="archMini" width="200" height="140" title="Overview: click to jump"></canvas>
-            <div class="arch-status" id="archStatus"></div>
-            <div class="arch-tip hidden" id="archTip"></div>
-            <aside class="arch-panel glass hidden" id="archPanel"></aside>
-          </div>
-        </section>
-
         <section class="view" id="view-notes">
           <div class="notes">
             <aside class="notes-side">
@@ -456,7 +427,6 @@
           <div class="view-head">
             <h2 class="display">Changes Siren made to itself</h2>
             <div class="actions">
-              <button class="btn" id="evoReplay" title="Watch every change on the architecture map, commit by commit">▶ Watch the history</button>
               <button class="btn" id="evoReload">⟳ Reload window</button>
               <button class="btn" id="evoRestart">⏻ Restart app</button>
             </div>

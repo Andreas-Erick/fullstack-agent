@@ -96,14 +96,4 @@ function relinkNote(index, notePath, before, after) {
   return { links, backlinks, unresolved: index.unresolved + after.unresolved - before.unresolved, notes: index.notes };
 }
 
-/** The links as map edges between notes on a vault map (replaycore.vaultMap): f:<path> → f:<path>. */
-function edges(links, present) {
-  const out = [];
-  for (const [from, list] of Object.entries(links || {})) {
-    if (!present.has(from)) continue;
-    for (const to of list) if (present.has(to)) out.push({ from: `f:${from}`, to: `f:${to}`, kind: 'link', count: 1, labels: [] });
-  }
-  return out;
-}
-
-module.exports = { linksOf, resolver, linkNote, build, relinkNote, edges };
+module.exports = { linksOf, resolver, linkNote, build, relinkNote };

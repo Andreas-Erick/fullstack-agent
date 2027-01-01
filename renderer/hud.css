@@ -449,15 +449,6 @@ body.fx-hud .view.active.materialize { animation: hud-in 0.18s cubic-bezier(0.2,
 }
 .fx-hud.agent .aw-orb { animation: hud-blink 1.2s ease-in-out infinite; }
 
-/* ---------------------------------------------------------------- architecture view */
-/* The details / Learn panel slides in; the legend gets the HUD's corner light. */
-.fx-hud .arch-panel:not(.hidden) { animation: arch-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes arch-in { from { opacity: 0; transform: translateX(24px); } }
-:is(.fx-hud, .fx-subtle) .arch-panel .arch-principle, :is(.fx-hud, .fx-subtle) .arch-panel .arch-conn { transition: border-color 0.2s, background 0.2s, transform 0.2s; }
-.fx-hud .arch-panel .arch-conn:hover { transform: translateX(3px); }
-:is(.fx-hud, .fx-subtle) .arch-status { text-shadow: 0 0 10px rgba(var(--c1), 0.35); }
-.fx-hud .arch-stale { animation: hud-blink 1.6s ease-in-out infinite; }
-
 /* ================================================================ cinematic layer (js/hud.js)
    Film-style motion for every view: a beam and a decoding title when a view opens, cards cascading in,
    lock-on hovers, drifting motes, the face's reticle and telemetry. Motion only with .fx-hud. */
@@ -476,7 +467,7 @@ body.fx-hud .view.active.materialize { animation: hud-in 0.18s cubic-bezier(0.2,
   color: rgba(var(--c1), 0.6);
   text-shadow: none;
 }
-:is(.fx-hud, .fx-subtle) :is(.view-head h2, .arch-head h2, .world-head h2) {
+:is(.fx-hud, .fx-subtle) :is(.view-head h2, .world-head h2) {
   text-shadow: -1px 0 rgba(var(--c3), 0.35), 1px 0 rgba(var(--c1), 0.45), 0 0 18px rgba(var(--c1), 0.4);
 }
 
