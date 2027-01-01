@@ -99,8 +99,12 @@ export function backPlan({ offline = false, drawerOpen = false, faceFull = false
   return null;
 }
 
+// The page's timers, called as plain functions: as methods of another object ({ setTimeout }.setTimeout())
+// a browser refuses them with "Illegal invocation"; Node doesn't, so tests there can't notice.
+const pageTimers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (t) => clearTimeout(t) };
+
 /** Collects topics for `waitMs` and calls `flush(topics)` once (several saves in a row: one refresh). */
-export function batcher(flush, waitMs = 300, timers = { setTimeout, clearTimeout }) {
+export function batcher(flush, waitMs = 300, timers = pageTimers) {
   const pending = new Set();
   let timer = null;
   return (topics) => {

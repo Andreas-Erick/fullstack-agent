@@ -13,6 +13,8 @@ process.env.NEXUS_USER_DATA = path.join(tmp, 'data');
 process.env.NEXUS_DOCUMENTS = path.join(tmp, 'documents');
 app.setPath('userData', process.env.NEXUS_USER_DATA);
 app.setPath('documents', process.env.NEXUS_DOCUMENTS);
+// The talk check speaks into Chromium's own fake microphone, never a real one.
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 // A test never makes a sound: the phone client plays spoken replies and approval prompts.
 app.on('browser-window-created', (_e, w) => w.webContents.setAudioMuted(true));
 
@@ -105,6 +107,25 @@ async function measure(wc, label) {
   })()`);
 }
 
+// A moment of silence as the computer's voice sends it (16 kHz mono 16-bit WAV).
+function silentWav(ms = 100) {
+  const data = Buffer.alloc(Math.round(ms * 16) * 2);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0);
+  h.writeUInt32LE(36 + data.length, 4);
+  h.write('WAVEfmt ', 8);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20);
+  h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(16000, 24);
+  h.writeUInt32LE(32000, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write('data', 36);
+  h.writeUInt32LE(data.length, 40);
+  return Buffer.concat([h, data]);
+}
+
 async function run() {
   const store = require('../../main/store');
   const companion = require('../../main/companion');
@@ -114,6 +135,9 @@ async function run() {
   // A turn as main.js starts one, minus the brain: the user's message stored, "start" published. The
   // staying-in-step check below ends it by hand.
   let pendingTurn = null;
+  let heard = ''; // what the computer makes of the next recording
+  const recorded = []; // the recordings that arrived, in bytes
+  const spoken = []; // what the phone asked the computer's voice to say
   companion.init({
     startTurn: async ({ conversationId, text, requestId }) => {
       const conv = (conversationId && (await store.getConversation(conversationId))) || (await store.createConversation('Sync check'));
@@ -125,8 +149,8 @@ async function run() {
     },
     abortTurn() {},
     respondApproval: () => false,
-    transcribe: async () => '',
-    synthesize: async () => Buffer.alloc(0),
+    transcribe: async (wav) => (recorded.push(wav.length), heard),
+    synthesize: async (text) => (spoken.push(text), silentWav()),
     notify() {},
   });
   const port = await freePort();
@@ -395,6 +419,62 @@ async function run() {
       screens[`${size.name}/sync notes`] = await sc.executeJavaScript(`document.querySelector('#panel .note-list')?.innerText.slice(0, 160)`);
     }
     sw.destroy();
+  }
+
+  // Talking to her: hold the mic, release, the words are sent and the reply is read aloud, on one
+  // connection from start to end. Everything else here only looks at where things end up, which a link
+  // that drops and comes back reaches too (every data.changed dropped it: the reply that ended meanwhile
+  // was never spoken). So the drops themselves are counted.
+  {
+    const label = 'phone/talk';
+    const tw = new BrowserWindow({ show: false, width: 390, height: 844, useContentSize: true, webPreferences: { backgroundThrottling: false } });
+    const tc = tw.webContents;
+    let planted = false; // the failure planted at the end is expected on the console
+    const errors = [];
+    tc.on('console-message', (e) => e.level === 'error' && (planted ? errors.push(e.message) : problems.push(`${label} console: ${String(e.message).slice(0, 300)}`)));
+    await tw.loadURL(`${base}/`);
+    await tc.executeJavaScript(`localStorage.setItem('nexus.token', ${JSON.stringify(token)}); localStorage.setItem('nexus.speak', '1'); localStorage.removeItem('nexus.conv')`);
+    await tw.loadURL(`${base}/`);
+    if (!(await until(tc, `document.querySelector('#conn')?.classList.contains('ok')`))) problems.push(`${label}: never connected`);
+    await tc.executeJavaScript(`window.linkDrops = 0; new MutationObserver(() => { if (!document.querySelector('#conn').classList.contains('ok')) window.linkDrops++; }).observe(document.querySelector('#conn'), { attributes: true, attributeFilter: ['class'] })`);
+    const drops = () => tc.executeJavaScript('window.linkDrops');
+    const mic = (type) => tc.executeJavaScript(`document.querySelector('#micBtn').dispatchEvent(new PointerEvent('${type}', { pointerId: 1, bubbles: true }))`, true);
+    heard = 'Talk check';
+    pendingTurn = null;
+    await mic('pointerdown');
+    if (!(await until(tc, `document.querySelector('#micBtn').classList.contains('live')`, 5000))) problems.push(`${label}: the recording never started`);
+    await wait(900);
+    await mic('pointerup');
+    for (let i = 0; i < 80 && !pendingTurn; i++) await wait(100);
+    if (!pendingTurn) problems.push(`${label}: what was said never became a message (${recorded.length} recordings arrived)`);
+    else {
+      // The reply ends a second in, after the "conversations changed" its start set off (600 ms).
+      await wait(1000);
+      const { conv, requestId } = pendingTurn;
+      const reply = { id: store.newId('m'), role: 'assistant', content: 'I hear you.', createdAt: Date.now() };
+      conv.messages.push(reply);
+      await store.saveConversation(conv);
+      companion.publish('chat:event', { requestId, conversationId: conv.id, type: 'done', message: reply });
+      for (let i = 0; i < 40 && !spoken.length; i++) await wait(100);
+      if (spoken.join() !== 'I hear you.') problems.push(`${label}: the reply was not read aloud once (asked for: ${JSON.stringify(spoken)})`);
+      if (await drops()) problems.push(`${label}: the link dropped ${await drops()} time(s) during one spoken exchange`);
+    }
+    // Every kind of change, on every screen that is drawn again for it.
+    for (const tab of TABS) {
+      await tc.executeJavaScript(`document.querySelector('#tabs [data-tab="${tab}"]').click(); window.linkDrops = 0`, true);
+      companion.dataChanged(require('../../main/synccore').TOPICS);
+      await wait(1300); // the server's 600 ms and the phone's 300 ms of collecting
+      if (await drops()) problems.push(`${label}: a change on the computer dropped the link on the ${tab} screen`);
+    }
+    // An event the phone fails to show is a fault of that event, not of the link: said, and the link stays.
+    planted = true;
+    await tc.executeJavaScript(`window.linkDrops = 0; document.querySelector('#approvals').append = document.querySelector('#approvals').prepend = () => { throw new Error('planted failure'); }; 0`);
+    companion.publish('approval:request', { id: 'browser-planted', kind: 'settings', title: 'Change a setting', timeoutSec: 60, sources: [] });
+    if (!(await until(tc, `document.body.innerText.includes('Something went wrong on this device')`, 3000))) problems.push(`${label}: an event that failed to show said nothing`);
+    if (!errors.some((m) => m.includes('planted failure'))) problems.push(`${label}: the failure is not on the console`);
+    if (await drops()) problems.push(`${label}: an event that failed to show dropped the link`);
+    companion.publish('approval:cancel', { id: 'browser-planted' });
+    tw.destroy();
   }
 
   await androidApp({ store, companion, base, token });

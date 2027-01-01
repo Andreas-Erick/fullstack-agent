@@ -80,7 +80,7 @@ export function toast(msg, action = null) {
 // A phone has no developer console: a script error (a screen that failed to draw, a browser missing a
 // feature) shows as a notice instead of a silent blank, so it can be reported; its own words under Details.
 let lastError = '';
-function scriptError(text) {
+export function scriptError(text) {
   if (text === lastError) return;
   lastError = text;
   toast('Something went wrong on this device.', { label: 'Details', run: () => toast(text.slice(0, 300)) });

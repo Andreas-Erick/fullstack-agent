@@ -2,6 +2,7 @@
 import { render as renderScreen, busy as screenBusy } from './screens.js';
 import { streamStale, refreshPlan, batcher, DEADLINES, retryAction, plainStatus } from './sync.js';
 import { $, bridge, store, state } from './state.js';
+import { scriptError } from './ui.js';
 import { unpair } from './pairing.js';
 import { SEEN_KEY, renderOffline, renderBanner } from './offline.js';
 import { onChat } from './chatview.js';
@@ -50,7 +51,7 @@ export async function openStream() {
         buf += dec.decode(value, { stream: true });
         let i;
         while ((i = buf.indexOf('\n\n')) >= 0) {
-          dispatch(buf.slice(0, i));
+          deliver(buf.slice(0, i));
           buf = buf.slice(i + 2);
         }
       }
@@ -70,6 +71,17 @@ export async function openStream() {
     });
     state.wake = null;
     delay = Math.min(15000, delay * 2);
+  }
+}
+
+// An event this page fails to show is a fault of that event, not of the link: it is said (the notice, the
+// console) and the stream goes on. Thrown into openStream it would read as a lost connection.
+function deliver(block) {
+  try {
+    dispatch(block);
+  } catch (err) {
+    console.error(err);
+    scriptError(String(err?.message || err));
   }
 }
 

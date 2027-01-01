@@ -223,6 +223,32 @@ test('the phone batches change messages too', async () => {
   assert.deepStrictEqual(out, [['memory', 'today']]);
 });
 
+// The bug: the default timers were the page's own functions called as methods of another object. Node
+// allows that, a browser throws "Illegal invocation", so every data.changed ended the phone's event stream,
+// in the middle of the reply it came with. Here the global timers are as strict as a browser's.
+test('the phone batches with the page’s own timers, which a browser refuses as another object’s methods', async (t) => {
+  const { batcher } = await client();
+  const fake = fakeTimers();
+  const strict = (fn) =>
+    function (...args) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return fn(...args);
+    };
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  t.after(() => Object.assign(globalThis, real));
+  Object.assign(globalThis, { setTimeout: strict(fake.setTimeout), clearTimeout: strict(fake.clearTimeout) });
+  const out = [];
+  const add = batcher((topics) => out.push(topics));
+  add(['conversations']);
+  add(['notes']);
+  assert.strictEqual(fake.pending, 1, 'the second change moved the one timer');
+  fake.tick(300);
+  assert.deepStrictEqual(out, [['conversations', 'notes']]);
+  add(['today']);
+  fake.tick(300);
+  assert.deepStrictEqual(out.at(-1), ['today'], 'and again after a flush');
+});
+
 // ------------------------------------------------------------------ contracts between the two sides
 test('every event the server streams has a handler on the phone, and the Android service ignores what it does not know', () => {
   const companion = read('main/companion.js');
