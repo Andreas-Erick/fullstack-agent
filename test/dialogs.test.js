@@ -783,7 +783,7 @@ const shownError = (card) => {
 test('the Library editor: after Cancel, or Discard and an unreadable note, it stays working and guarded (regression); a change elsewhere keeps the text; Save asks before overwriting a newer version', async () => {
   const n = makeDocument();
   doc.focused = false;
-  inView(n, [['h2', 'kbTitle'], ['input', 'kbSearch'],['button', 'kbObsidian'], ['button', 'kbGrowth'], ['button', 'kbFolder'], ['div', 'kbList'], ['div', 'kbNote']]);
+  inView(n, [['h2', 'kbTitle'], ['input', 'kbSearch'],['button', 'kbObsidian'], ['button', 'kbFolder'], ['div', 'kbList'], ['div', 'kbNote']]);
   window.marked = { parse: (s) => s };
   window.DOMPurify = { sanitize: (h) => h, addHook() {}, removeHook() {} }; // renderMarkdown registers hooks around sanitize
   const vault = { 'Notes/Eigen.md': '# Eigen\r\nλ — שלום 👨‍👩‍👧‍👦', 'Notes/Other.md': 'other' };

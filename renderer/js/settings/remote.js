@@ -301,7 +301,7 @@ export function remoteCard() {
     el('div', { class: 'hint' }, 'Shows a code to scan with the phone’s camera. Works at home, on the same Wi-Fi as this computer.'),
     pairBox,
     switches,
-    toggle('remote.shareData', 'Show my notes, memories, learning and Inner World on paired devices (read-only)'),
+    toggle('remote.shareData', 'Show my notes, memories and Inner World on paired devices (read-only)'),
     statusBox,
     el('div', { class: 'hint' }, 'On the home network the connection is not encrypted. Use it only at home or on another network you trust; a secure address (Use it away from home, below) is encrypted and also makes push-to-talk work on the phone.'),
     awayFromHome(),

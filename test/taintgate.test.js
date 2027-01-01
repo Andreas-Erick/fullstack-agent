@@ -510,7 +510,7 @@ test('routine, skill and persona/look/language/run-now guards pass taintAsks; a 
     ['skills', 'skill_save', { name: 'New one', steps: '1. x' }, true, 'skill.save'],
     ['appearance', 'persona_switch', { persona: 'Aria' }, true, 'persona.activate'],
     ['appearance', 'theme_update', { name: 'Dark' }, true, 'setSettings'],
-    ['learning', 'language_practice', { language: 'es' }, true, 'setSettings'],
+    ['practice', 'language_practice', { language: 'es' }, true, 'setSettings'],
     ['routines', 'routine_run', { id: 'r1' }, true, 'routine.runNow'],
   ];
   for (const [file, name, args, dirty, writer] of calls) {

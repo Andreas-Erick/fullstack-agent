@@ -4,17 +4,15 @@
 // device asks /api/data/* again, under the same checks as always. test/sync.test.js.
 
 // Every topic a device may hear. 'sched' is the schedule screen, 'conversations' the list and titles.
-const TOPICS = ['today', 'learn', 'memory', 'notes', 'world', 'skills', 'sched', 'conversations'];
+const TOPICS = ['today', 'memory', 'notes', 'world', 'skills', 'sched', 'conversations'];
 
 // Vault notes by where they live (vault-relative, forward slashes), first match wins; every note also
-// counts for 'notes'. Vocabulary decks and learning topics feed Today too.
+// counts for 'notes'.
 /** @type {Array<[RegExp, string[]]>} */
 const VAULT_RULES = [
   [/^Schedule\.md$/i, ['sched', 'today']],
   [/^Memory\//i, ['memory']],
   [/^Stream\//i, ['memory']],
-  [/^Languages\//i, ['learn', 'today']],
-  [/^Learning\//i, ['learn', 'today']],
   [/^Inner World\//i, ['world']],
   [/^(Active Priorities|Where We Left Off)\.md$/i, ['today']],
 ];

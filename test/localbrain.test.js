@@ -85,16 +85,16 @@ test('the compact prompt is short, starts with the role and ends with the key ru
 // Tools on request: a local model starts with the everyday tools and adds a group with tools_more.
 test('tools on request: everyday tools first, loaded groups after them in load order', () => {
   const t = (name, group) => ({ name, group });
-  const active = [t('vocab_review', 'learning'), t('memory_save', 'memory'), t('routine_list', 'routines'), t('calendar_get_events', 'calendar'), t('create_pdf', 'documents'), t('web_search', 'web'), t('vocab_add', 'learning')];
+  const active = [t('github_issues', 'github'), t('memory_save', 'memory'), t('routine_list', 'routines'), t('calendar_get_events', 'calendar'), t('create_pdf', 'documents'), t('web_search', 'web'), t('github_read_file', 'github')];
   const names = (list) => list.map((x) => x.name);
   assert.deepStrictEqual(names(core.compactTools(active)), ['memory_save', 'calendar_get_events', 'web_search'], 'only the everyday ones, in their fixed order');
-  assert.deepStrictEqual(names(core.compactTools(active, ['learning'])), ['memory_save', 'calendar_get_events', 'web_search', 'vocab_review', 'vocab_add']);
-  assert.deepStrictEqual(names(core.compactTools(active, ['learning', 'documents', 'routines'])), ['memory_save', 'calendar_get_events', 'web_search', 'vocab_review', 'vocab_add', 'create_pdf', 'routine_list'], 'a later group never moves an earlier one');
+  assert.deepStrictEqual(names(core.compactTools(active, ['github'])), ['memory_save', 'calendar_get_events', 'web_search', 'github_issues', 'github_read_file']);
+  assert.deepStrictEqual(names(core.compactTools(active, ['github', 'documents', 'routines'])), ['memory_save', 'calendar_get_events', 'web_search', 'github_issues', 'github_read_file', 'create_pdf', 'routine_list'], 'a later group never moves an earlier one');
   assert.deepStrictEqual(names(core.compactTools(active, ['nope'])), ['memory_save', 'calendar_get_events', 'web_search']);
 });
 
 test('tools on request: obvious needs are loaded from the first round, never code or connectors', () => {
-  assert.deepStrictEqual(core.hintGroups('quiz me on my Spanish vocabulary'), ['learning']);
+  assert.deepStrictEqual(core.hintGroups('let’s do some Spanish conversation practice'), ['practice']);
   assert.deepStrictEqual(core.hintGroups('make a PDF of my lecture summary'), ['documents']);
   assert.deepStrictEqual(core.hintGroups('Every Monday at 8 give me a summary of my week, automatically.'), ['routines']);
   assert.deepStrictEqual(core.hintGroups('how are you?'), []);

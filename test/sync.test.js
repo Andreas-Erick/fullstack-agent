@@ -45,9 +45,9 @@ test('vault notes map to the screens that show them', () => {
     'Schedule.md': ['notes', 'sched', 'today'],
     'Memory/likes-tea.md': ['memory', 'notes'],
     'Stream/2026-10.md': ['memory', 'notes'],
-    'Languages/Spanish.md': ['learn', 'notes', 'today'],
-    'Languages/media/hola.png': ['learn', 'today'], // not a note
-    'Learning/Calculus.md': ['learn', 'notes', 'today'],
+    'Languages/Spanish.md': ['notes'], // ordinary notes now
+    'Languages/media/hola.png': [],
+    'Learning/Calculus.md': ['notes'],
     'Inner World/Chronicle.md': ['notes', 'world'],
     'Inner World/Residents/Ada.md': ['notes', 'world'],
     'Active Priorities.md': ['notes', 'today'],
@@ -95,8 +95,6 @@ test('the vault names in the rules are the ones the modules write', () => {
   const names = [
     constant('main/calendar.js', 'FILE'),
     constant('main/handoff.js', 'VAULT_NOTE'),
-    `${constant('main/learning.js', 'LANGUAGES')}/x.md`,
-    `${constant('main/learning.js', 'LEARNING')}/x.md`,
     constant('main/innerworld.js', 'CHRONICLE'),
     'Active Priorities.md',
   ];
@@ -114,14 +112,14 @@ test('the coalescer: many changes, one message, each topic once, sorted; unknown
   const sent = [];
   const c = sync.coalescer((t) => sent.push(t), { waitMs: 600, timers });
   c.add(['habits', 'sched', 'today']); // 'habits' is no topic any more
-  c.add(['today', 'learn', 'secret/path.md', 42]);
+  c.add(['today', 'memory', 'learn', 'secret/path.md', 42]); // nor is 'learn'
   c.add([]);
   c.add('notes');
   assert.deepStrictEqual(sent, []);
   timers.tick(599);
   assert.deepStrictEqual(sent, []);
   timers.tick(1);
-  assert.deepStrictEqual(sent, [['learn', 'notes', 'sched', 'today']]);
+  assert.deepStrictEqual(sent, [['memory', 'notes', 'sched', 'today']]);
   // Nothing pending: no timer, no message.
   c.add(['nonsense']);
   assert.strictEqual(timers.pending, 0);
@@ -130,8 +128,8 @@ test('the coalescer: many changes, one message, each topic once, sorted; unknown
   timers.tick(1000);
   assert.strictEqual(sent.length, 1, 'cancelled (the server stopped)');
   // A long burst still goes out after the first wait, not never.
-  for (let i = 0; i < 50; i++) (c.add(['learn']), timers.tick(100));
-  assert.ok(sent.length >= 2 && sent.at(-1).includes('learn'));
+  for (let i = 0; i < 50; i++) (c.add(['world']), timers.tick(100));
+  assert.ok(sent.length >= 2 && sent.at(-1).includes('world'));
 });
 
 test('running turns: followed per conversation until they end; a lost end does not last forever', () => {
@@ -169,15 +167,15 @@ test('a silent stream is dead after two missed pings, never while disconnected',
 
 test('what a change redraws: the screen on show, unless busy or a live canvas', async () => {
   const { refreshPlan } = await client();
-  assert.deepStrictEqual(refreshPlan(['learn', 'today'], { view: 'learn' }), { screen: true, schedule: false, conversations: false });
-  assert.strictEqual(refreshPlan(['learn'], { view: 'today' }).screen, false, 'another screen');
+  assert.deepStrictEqual(refreshPlan(['memory', 'today'], { view: 'memory' }), { screen: true, schedule: false, conversations: false });
+  assert.strictEqual(refreshPlan(['memory'], { view: 'today' }).screen, false, 'another screen');
   assert.strictEqual(refreshPlan(['notes'], { view: 'notes', busy: true }).screen, false, 'reading a note');
   assert.strictEqual(refreshPlan(['world'], { view: 'world' }).screen, false, 'live canvas');
   assert.strictEqual(refreshPlan(['notes'], { view: 'chat' }).screen, false);
   assert.deepStrictEqual(refreshPlan(['sched'], { view: 'sched' }), { screen: false, schedule: true, conversations: false }, 'the schedule has its own redraw');
   assert.strictEqual(refreshPlan(['conversations'], { view: 'chat' }).conversations, true);
   assert.deepStrictEqual(refreshPlan(undefined, {}), { screen: false, schedule: false, conversations: false });
-  assert.deepStrictEqual(refreshPlan('learn', { view: 'learn' }), { screen: false, schedule: false, conversations: false }, 'not a list');
+  assert.deepStrictEqual(refreshPlan('memory', { view: 'memory' }), { screen: false, schedule: false, conversations: false }, 'not a list');
 });
 
 test('after a reconnect: the own reply ends if it finished meanwhile, stays if running or unsent; others are followed', async () => {
@@ -214,15 +212,15 @@ test('the phone batches change messages too', async () => {
   const timers = fakeTimers();
   const out = [];
   const add = batcher((t) => out.push(t.sort()), 300, timers);
-  add(['learn']);
+  add(['memory']);
   timers.tick(200);
-  add(['today', 'learn']);
+  add(['today', 'memory']);
   add('nope');
   add([1, null]);
   timers.tick(299);
   assert.deepStrictEqual(out, []);
   timers.tick(1);
-  assert.deepStrictEqual(out, [['learn', 'today']]);
+  assert.deepStrictEqual(out, [['memory', 'today']]);
 });
 
 // ------------------------------------------------------------------ contracts between the two sides
@@ -244,7 +242,7 @@ test('every data route the phone calls exists on the server', () => {
   // Up to the call's first ")": a POST's options come before it, and two calls on one line stay apart.
   const calls = [...screens.matchAll(/api\([`']\/api\/data\/([a-z/]+?)(?:[?`'$]|\/\$)([^)]*)/g)];
   const found = new Set(calls.map((m) => m[1].replace(/\/$/, '')));
-  for (const n of ['today', 'learn', 'memories', 'notes', 'skills', 'routines', 'note']) assert.ok(found.has(n), `the test no longer sees the phone's call to ${n}`);
+  for (const n of ['today', 'memories', 'notes', 'skills', 'routines', 'note']) assert.ok(found.has(n), `the test no longer sees the phone's call to ${n}`);
   for (const m of calls) {
     const name = m[1].replace(/\/$/, '');
     const post = /method: 'POST'/.test(m[2]);
@@ -306,7 +304,7 @@ function mulberry32(seed) {
   };
 }
 
-const PHONE_TABS = ['chat', 'today', 'notes', 'learn', 'more'];
+const PHONE_TABS = ['chat', 'today', 'notes', 'more'];
 
 test('Android Back: the top layer first, then the screen, then the chat; nothing at the top', async () => {
   const { backPlan } = await client();

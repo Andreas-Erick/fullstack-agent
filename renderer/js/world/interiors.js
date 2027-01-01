@@ -1,6 +1,5 @@
 // Inside a place (zoomed in): the roof and the front walls are cut away and the room shows what the
-// place holds of you, like a floor plan: a shelf per learning topic, a table per vocabulary deck,
-// cabinets of memories, a bed per resident. Names are returned as labels, which
+// place holds of you, like a floor plan: shelves and tables that grow with the place, cabinets of memories, a bed per resident. Names are returned as labels, which
 // scene.js writes crisply on top. Open-air places draw as usual, with their name tags.
 import { W, HZ, box, poly, rgba, mix, shadowAt, prop, windowOn } from './art.js';
 import { drawPlace } from './places.js';
@@ -111,26 +110,24 @@ function candle(c, P, x, y, lights) {
 }
 
 const ROOMS = {
-  library(c, r, { P, details, lights, labels }) {
+  library(c, r, { P, level, lights }) {
     const { gx, gy, a, b, z } = r;
-    const topics = details.topics?.length ? details.topics : [{ name: 'Your first topic', understood: 0 }];
-    // A shelf per topic along the back walls; its books are the concepts understood.
-    topics.slice(0, 6).forEach((t, i) => {
+    // Shelves along the back walls, more of them as the place grows.
+    for (let i = 0; i < Math.min(6, 1 + level * 2); i++) {
       const alongX = i < 3;
       const sx = alongX ? gx - a + 0.6 + i * ((2 * a - 1.2) / 2) : gx - a + 0.15;
       const sy = alongX ? gy - b + 0.15 : gy - b + 0.8 + (i - 3) * ((2 * b - 1.2) / 2);
-      shelf(c, P, sx, sy, z, Math.max(2, t.understood * 2), ACCENTS(P)[i % 5]);
-      labels.push({ ...W(sx, sy, z + 42), text: `${t.name} · ${t.understood}` });
-    });
+      shelf(c, P, sx, sy, z, 4 + level * 4, ACCENTS(P)[i % 5]);
+    }
     table(c, P, gx + 0.2, gy + 0.3, z, false);
     const p = W(gx + 0.2, gy + 0.3, z + 12);
     poly(c, [{ x: p.x - 8, y: p.y - 2 }, { x: p.x + 2, y: p.y - 5 }, { x: p.x + 8, y: p.y - 2 }, { x: p.x - 2, y: p.y + 1 }], rgba([248, 244, 230]), rgba(P.outline, 0.5));
     candle(c, P, p.x + 10, p.y, lights);
   },
 
-  cafe(c, r, { P, details, lights, labels }) {
+  cafe(c, r, { P, level, lights }) {
     const { gx, gy, a, b, z } = r;
-    // The bar along the back with barrels, a fireplace on the side, a table per deck.
+    // The bar along the back with barrels, a fireplace on the side, the tables.
     box(c, P, gx, gy - b + 0.35, a - 0.3, 0.18, z, 14, { left: P.wood, right: P.woodShade, top: P.woodLight });
     for (let k = 0; k < 3; k++) prop(c, P, 'barrel', gx - a + 0.4 + k * 0.4, gy - b + 0.2, z);
     box(c, P, gx - a + 0.2, gy + 0.2, 0.18, 0.45, z, 26, { left: P.stone, right: P.stoneShade, top: P.rockDark });
@@ -142,14 +139,12 @@ const ROOMS = {
       c.fill();
     }
     lights.push({ kind: 'lamp', x: fire.x, y: fire.y, r: 46, tone: P.lamp });
-    const decks = details.decks?.length ? details.decks : [{ name: 'No decks yet', mature: 0, total: 0 }];
-    decks.slice(0, 4).forEach((d, i) => {
+    for (let i = 0; i < Math.min(4, 1 + level); i++) {
       const tx = gx - 0.5 + (i % 2) * 1.1;
       const ty = gy - 0.2 + Math.floor(i / 2) * 0.9;
       table(c, P, tx, ty, z, true, mix(ACCENTS(P)[i % 5], [255, 255, 255], 0.55));
       candle(c, P, W(tx, ty, z + 12).x, W(tx, ty, z + 12).y, lights);
-      labels.push({ ...W(tx, ty, z + 30), text: d.total ? `${d.name} · ${d.mature}/${d.total}` : d.name });
-    });
+    }
   },
 
   workshop(c, r, { P, details, lights, labels, emitters }) {

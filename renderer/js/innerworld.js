@@ -4,7 +4,7 @@
 // along today's plan in real time; while a scene happens its people gather and talk in speech bubbles;
 // the clock slider replays the day. The village also shows the present: whatever the assistant is doing
 // sends the active persona to the matching building (code → the Workshop's forge, the web → the
-// Lookout…); banners, flowers, books and tables show your notebooks, notes, topics and decks. Drag to look
+// Lookout…); banners, flowers, books and tables show your notebooks, notes and work. Drag to look
 // around, scroll to zoom, double-click a building to step inside.
 // The side panel tells today; click a building or a resident for theirs.
 import { $, api, el, toast, toastError, on, promptDialog, logEvent, plainError } from './util.js';
@@ -25,7 +25,7 @@ import { capFrame } from './faces/common.js';
 
 const ACTIONS = {
   library: ['Study session', () => ask('/study-session')],
-  cafe: ['Review cards', () => ask('/drill')],
+  cafe: ['Practice a language', () => ask('/converse')],
   grounds: ['Open your notes', () => switchView('notes')],
   observatory: ['Open the calendar', () => switchView('calendar')],
   archive: ['Open memory', () => switchView('memory')],
@@ -1001,7 +1001,7 @@ function wakeCard() {
   return [
     el('h3', { class: 'display' }, 'The village is asleep'),
     el('p', {}, 'Wake it and your personas start living a small fictional life here: every morning a narrator writes their day (plans, chance meetings, conversations), and each of them remembers it and draws their own insights over time.'),
-    el('p', {}, 'The village mirrors you. The Library grows with what you come to understand, the Café with your vocabulary, the Training Grounds fly a banner for each notebook, the Garden blooms with the notes you write, and the Observatory rises as you plan ahead together. Whatever your assistant is doing right now, you’ll see its persona at work: at the forge when it writes code, in the Library when it researches, and out for a walk through the village when it has nothing to do. Your other personas relax at the Hearth.'),
+    el('p', {}, 'The village mirrors you. The Library grows with what you read together, the Café with the languages you practice, the Training Grounds fly a banner for each notebook, the Garden blooms with the notes you write, and the Observatory rises as you plan ahead together. Whatever your assistant is doing right now, you’ll see its persona at work: at the forge when it writes code, in the Library when it researches, and out for a walk through the village when it has nothing to do. Your other personas relax at the Hearth.'),
     el('p', { class: 'hint' }, 'It costs one model call a day (plus an occasional one when a resident reflects). Everything stays in your vault under “Inner World/”. Your assistant talks about it only when you ask.'),
     el('button', { class: 'btn primary', onclick: wake }, '🌅 Wake the world'),
   ];
@@ -1120,16 +1120,12 @@ function back() {
   return el('button', { class: 'btn small world-back', onclick: () => select(null) }, '← Today');
 }
 
-// What a place shows of you: the topics on its shelves, the banners, the work done there…
+// What a place shows of you: the banners, the work done there…
 function placeDetails(p) {
   const d = data.details || {};
   const list = (title, items) => (items.length ? el('div', { class: 'world-sec' }, el('b', {}, title), ...items) : '');
   const row = (text, cls = '') => el('div', { class: `world-plan ${cls}` }, text);
   switch (p.id) {
-    case 'library':
-      return list('On the shelves', (d.topics || []).map((t) => row(`📖 ${t.name} · ${t.understood} understood${t.shaky ? `, ${t.shaky} shaky` : ''}`)));
-    case 'cafe':
-      return list('At the tables', (d.decks || []).map((x) => row(`🗂 ${x.name} · ${x.mature} mature of ${x.total}${x.due ? ` · ${x.due} due` : ''}`)));
     case 'grounds':
       return list('Banners', (d.notebooks || []).map((h) => row(`${h.done ? '🚩' : '🏳'} ${h.name} · ${h.count} note${h.count === 1 ? '' : 's'}${h.done ? ' · written in today' : ''}`, h.done ? 'now' : '')));
     case 'garden':

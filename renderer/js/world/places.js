@@ -1,6 +1,6 @@
 // The places of the Inner World, built from the drawing kit (art.js) on their sites (map.js). Each grows
-// with its level (0 = a construction site) and shows the user's data: banners per notebook, a table per
-// deck, books for concepts understood… Static parts are drawn into the cached scene; moving parts are
+// with its level (0 = a construction site) and shows the user's data: banners per notebook, a
+// bloom per note written today… Static parts are drawn into the cached scene; moving parts are
 // registered as emitters (smoke, forge fire, fountain, floating books, ravens, flames, magic light) and
 // animated every frame by scene.js. Lights (windows, lamps) glow at night.
 // With rendered art (sprites.js, innerWorld.art = 'rendered') a place is its sprite, the moving parts come
@@ -48,19 +48,19 @@ function spritePlace(c, id, s, z, ctx, sp) {
 
 // What the renders can't know: the user's data, drawn on top of the sprite.
 const OVERLAY = {
-  library(c, s, z, { P, details, emitters }, sp, at) {
+  library(c, s, z, { P, level, emitters }, sp, at) {
     const { gx, gy } = s;
-    for (let k = 0; k < Math.min(3, details.topics?.length || 1); k++) {
+    for (let k = 0; k < Math.min(3, level); k++) {
       const p = W(gx + 1.5 - k * 0.35, gy + 1.5, z);
       for (let j = 0; j < 3; j++) poly(c, [{ x: p.x - 5, y: p.y - j * 3 }, { x: p.x + 5, y: p.y - j * 3 }, { x: p.x + 5, y: p.y - j * 3 - 3 }, { x: p.x - 5, y: p.y - j * 3 - 3 }], rgba(ACCENTS(P)[(k + j) % 5]), rgba(P.outline, 0.6));
     }
-    const books = Math.min(14, (details.topics || []).reduce((n, x) => n + x.understood, 0));
+    const books = level > 1 ? level * 4 : 0;
     // Around the tower's top, where they can be seen above the hall.
     const orb = point(sp, 'orb', at.x, at.y);
     if (books && orb) emitters.push({ kind: 'books', x: orb.x, y: orb.y + 22, n: books, r: 30 });
   },
   cafe(c, s, z, ctx) {
-    deckTables(c, s, z, ctx, 1.95);
+    terrace(c, s, z, ctx, 1.95);
   },
   garden(c, s, z, ctx) {
     flowerBeds(c, s, z, ctx);
@@ -74,11 +74,10 @@ const OVERLAY = {
   },
 };
 
-// A table with a parasol for each vocabulary deck, in front of the tavern.
-function deckTables(c, s, z, { P, details }, front = 1.55) {
+// Tables with parasols in front of the tavern, one more per level.
+function terrace(c, s, z, { P, level }, front = 1.55) {
   const { gx, gy } = s;
-  const decks = details.decks?.length ? details.decks : [{ name: '' }];
-  decks.slice(0, 4).forEach((d, i) => {
+  for (let i = 0; i < Math.min(4, level); i++) {
     const tx = gx - 1.1 + i * 0.8;
     const ty = gy + front + (i % 2) * 0.3;
     const p = W(tx, ty, z);
@@ -100,7 +99,7 @@ function deckTables(c, s, z, { P, details }, front = 1.55) {
     c.fill();
     c.strokeStyle = rgba(P.outline, 0.6);
     c.stroke();
-  });
+  }
 }
 
 // Flower beds around the plaza: a bloom for each note written today, buds for the rest.
@@ -180,25 +179,25 @@ const BUILD = {
     return top;
   },
 
-  library(c, s, z, { P, level, details, lights, emitters }) {
+  library(c, s, z, { P, level, lights, emitters }) {
     const { gx, gy } = s;
     // The tower stands at the back corner, the hall in front of it.
     const t = tower(c, P, gx - 0.55, gy - 0.6, z, 0.8, 56 + level * 18, lights, { roof: P.accentRoof, windows: 2 + level });
     const hall = house(c, P, gx + 0.3, gy + 0.35, z, { a: 1.1, b: 0.85, floors: level >= 2 ? 2 : 1, style: 'stone', roof: P.slate, axis: 'x', flowers: false, chimney: false, dormers: level >= 2 ? 2 : 0 }, lights);
     // Book stacks and a reading bench by the door.
-    for (let k = 0; k < Math.min(3, details.topics?.length || 1); k++) {
+    for (let k = 0; k < Math.min(3, level); k++) {
       const p = W(gx + 1.5, gy + 0.9 - k * 0.35, z);
       for (let j = 0; j < 3; j++) poly(c, [{ x: p.x - 5, y: p.y - j * 3 }, { x: p.x + 5, y: p.y - j * 3 }, { x: p.x + 5, y: p.y - j * 3 - 3 }, { x: p.x - 5, y: p.y - j * 3 - 3 }], rgba(ACCENTS(P)[(k + j) % 5]), rgba(P.outline, 0.6));
     }
     prop(c, P, 'bench', gx - 0.6, gy + 1.5, z);
     prop(c, P, 'lamp', gx + 1.6, gy + 1.5, z, lights);
-    const books = Math.min(14, (details.topics || []).reduce((n, x) => n + x.understood, 0));
+    const books = level > 1 ? level * 4 : 0;
     if (books) emitters.push({ kind: 'books', ...W(gx - 0.55, gy - 0.6, z + 30 + level * 8), n: books, r: 40 });
     if (level >= 3) emitters.push({ kind: 'magic', ...t.apex, tone: P.c1 });
     return Math.min(t.top, hall.top);
   },
 
-  cafe(c, s, z, { P, level, details, lights, emitters }) {
+  cafe(c, s, z, { P, level, lights, emitters }) {
     const { gx, gy } = s;
     const floors = level >= 2 ? 2 : 1;
     const r = house(c, P, gx - 0.2, gy - 0.4, z, { a: 1.3, b: 0.85, floors, roof: P.roof, axis: 'x', dormers: level >= 3 ? 2 : 0 }, lights);
@@ -220,32 +219,7 @@ const BUILD = {
     poly(c, [{ x: sp.x, y: sp.y }, { x: sp.x + 12, y: sp.y - 6 }], null, rgba(P.timberDark), 2);
     poly(c, [{ x: sp.x + 4, y: sp.y }, { x: sp.x + 16, y: sp.y - 6 }, { x: sp.x + 16, y: sp.y + 6 }, { x: sp.x + 4, y: sp.y + 12 }], rgba(P.woodLight), rgba(P.outline, 0.8));
     poly(c, [{ x: sp.x + 8, y: sp.y + 2 }, { x: sp.x + 12, y: sp.y }, { x: sp.x + 12, y: sp.y + 6 }, { x: sp.x + 8, y: sp.y + 8 }], rgba(P.lamp));
-    // A table with a parasol for each deck.
-    const decks = details.decks?.length ? details.decks : [{ name: '' }];
-    decks.slice(0, 4).forEach((d, i) => {
-      const tx = gx - 1.1 + i * 0.8;
-      const ty = gy + 1.55 + (i % 2) * 0.3;
-      const p = W(tx, ty, z);
-      shadowAt(c, p.x + 3, p.y + 1, 10, 4);
-      for (const dx of [-7, 7]) poly(c, [{ x: p.x + dx - 2, y: p.y }, { x: p.x + dx + 2, y: p.y }, { x: p.x + dx + 2, y: p.y - 5 }, { x: p.x + dx - 2, y: p.y - 5 }], rgba(P.woodShade));
-      poly(c, [{ x: p.x - 0.8, y: p.y }, { x: p.x + 0.8, y: p.y }, { x: p.x + 0.8, y: p.y - 9 }, { x: p.x - 0.8, y: p.y - 9 }], rgba(P.timberDark));
-      c.beginPath();
-      c.ellipse(p.x, p.y - 9, 7, 3, 0, 0, Math.PI * 2);
-      c.fillStyle = rgba(P.woodLight);
-      c.fill();
-      c.strokeStyle = rgba(P.outline, 0.6);
-      c.stroke();
-      poly(c, [{ x: p.x - 0.6, y: p.y - 9 }, { x: p.x + 0.6, y: p.y - 9 }, { x: p.x + 0.6, y: p.y - 26 }, { x: p.x - 0.6, y: p.y - 26 }], rgba(P.timberDark));
-      const col = ACCENTS(P)[i % 5];
-      c.beginPath();
-      c.moveTo(p.x - 12, p.y - 22);
-      c.quadraticCurveTo(p.x, p.y - 34, p.x + 12, p.y - 22);
-      c.quadraticCurveTo(p.x, p.y - 19, p.x - 12, p.y - 22);
-      c.fillStyle = rgba(col);
-      c.fill();
-      c.strokeStyle = rgba(P.outline, 0.6);
-      c.stroke();
-    });
+    terrace(c, s, z, { P, level });
     for (let k = 0; k < 3; k++) prop(c, P, 'barrel', gx + 1.3, gy - 0.5 + k * 0.35, z);
     prop(c, P, 'lamp', gx + 1.5, gy + 1.4, z, lights);
     return r.top;

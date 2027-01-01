@@ -20,7 +20,7 @@ test('the phone client opens every screen at phone and tablet sizes without erro
   const res = JSON.parse(line.slice(7));
   assert.deepStrictEqual(res.problems, []);
   for (const size of ['phone', 'tablet']) {
-    for (const screen of ['Inner World', 'Architecture']) {
+    for (const screen of ['Inner World']) {
       const s = res.screens[`${size}/more/${screen}`];
       assert.ok(s?.canvas?.length, `${size}: ${screen} drew no canvas`);
     }

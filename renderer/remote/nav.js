@@ -10,7 +10,7 @@ import { sched, dayOf, weekOf, renderSchedule } from './schedule.js';
 import { decode } from './hud.js';
 
 // The tab bar's highlight: More covers every screen that has no tab of its own.
-const TABS = ['chat', 'today', 'notes', 'learn', 'more'];
+const TABS = ['chat', 'today', 'notes', 'more'];
 
 // Android Back (MainActivity calls nexusBack): the top layer closes first (sync.js backPlan); the app
 // hears whether there is one (backTarget), so Back leaves it from the bare chat.

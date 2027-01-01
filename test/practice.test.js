@@ -52,9 +52,9 @@ test('bundled skills are installed; a deleted one stays deleted', async () => {
   stub({ './store': fileStore(data) });
   let skills = load('main/skills.js');
   const first = await skills.list();
-  assert.ok(['explain', 'proof-coach', 'teach-back', 'study-session', 'drill', 'converse'].every((s) => first.some((x) => x.slug === s)));
-  fs.rmSync(path.join(data, 'skills', 'drill.md'));
+  assert.ok(['explain', 'proof-coach', 'teach-back', 'study-session', 'converse'].every((s) => first.some((x) => x.slug === s)));
+  fs.rmSync(path.join(data, 'skills', 'converse.md'));
   skills = load('main/skills.js'); // a new start
-  assert.ok(!(await skills.list()).some((x) => x.slug === 'drill'));
+  assert.ok(!(await skills.list()).some((x) => x.slug === 'converse'));
   fs.rmSync(data, { recursive: true, force: true });
 });

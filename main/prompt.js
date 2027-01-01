@@ -108,7 +108,6 @@ async function build(settings, activeToolNames = [], { forSession = false, query
     skills: has('skill_run') ? quiet(() => skills.promptBlock()) : none,
     startup: has('vault_') ? quiet(() => obsidian.startupContext()) : none,
     handoff: quiet(() => handoff.promptBlock(agent.name)),
-    learning: has('learning_') ? quiet(() => require('./learning').promptBlock()) : none,
     memory: has('memory_') ? memoryBlock() : none,
   };
   const contextNow = forSession ? null : turnContext(settings, activeToolNames, null, { query, previousPersona, spoken, again });
@@ -289,11 +288,6 @@ When one of your own parts misbehaves (no voice, the brain unreachable, the cale
   // The note the agent left itself when the app last closed (handoff.js).
   const handoffNote = await reads.handoff;
   if (handoffNote) parts.push(handoffNote);
-  // What the user is learning: shaky concepts and open questions to follow up on, decks with cards due.
-  if (has('learning_')) {
-    const learningNow = await reads.learning;
-    if (learningNow) parts.push(learningNow);
-  }
   if (has('memory_')) {
     const m = await reads.memory;
     parts.push(m.text);
@@ -321,11 +315,6 @@ function teachingBlock(has) {
     '- Math: write formulas in LaTeX, $…$ inline and $$…$$ on their own line; they render on screen and are read aloud in words. In spoken replies keep formulas short and put long derivations on screen.',
     '- Languages: comprehensible input a little above their level, speaking and writing early, corrections by recasting (say their sentence back correctly) rather than lecturing, and useful phrases over word lists.',
   ];
-  if (has('learning_')) {
-    lines.push(
-      '- Their tracker: after an explanation lands, an exercise, or at the end of a study session, record it with learning_update (understood in their words, shaky, misconceptions with the correction, open questions, a log line); learning_overview shows where they are. For languages, add useful phrases they met with vocab_add (with an example sentence) and log recurring mistakes as misconceptions on the language\'s topic; run reviews with vocab_review and vocab_grade.',
-    );
-  }
   if (has('language_practice')) lines.push('- Speaking practice: language_practice switches listening and your voice to a language ("let\'s practice French"); end it with "off".');
   if (has('create_pdf') || has('diagram_save') || has('chart_create')) {
     lines.push(
@@ -398,7 +387,7 @@ async function turnContext(settings, activeToolNames, sessionMemIds, { query = '
   if (practice) {
     const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(practice) || practice;
     lines.push(
-      `## Language practice: ${name} is on\nSpeech recognition listens for ${name} and your replies are spoken by a ${name} voice. Reply in ${name} at the user's level (short, natural sentences unless they are advanced) and keep the conversation going with a question. Correct mistakes by recasting their sentence correctly; put short notes in their own language (a translation, a grammar point) in a blockquote line ("> …"): it is shown on screen but not spoken. Add useful phrases with vocab_add and recurring mistakes with learning_update (topic "${name}"). When they want to stop, call language_practice with "off".`,
+      `## Language practice: ${name} is on\nSpeech recognition listens for ${name} and your replies are spoken by a ${name} voice. Reply in ${name} at the user's level (short, natural sentences unless they are advanced) and keep the conversation going with a question. Correct mistakes by recasting their sentence correctly; put short notes in their own language (a translation, a grammar point) in a blockquote line ("> …"): it is shown on screen but not spoken. When they want to stop, call language_practice with "off".`,
     );
   }
   if (has('calendar_')) {

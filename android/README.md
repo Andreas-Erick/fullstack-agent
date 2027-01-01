@@ -2,7 +2,7 @@
 
 The Android app for Siren Assistant (formerly Nexus Agent; the package id stays `com.nexusagent.android` so updates install over it) (see `docs/ROADMAP-mobile.md`, step 4). It is a thin native shell
 around the phone app your desktop already serves (`renderer/remote/`), so it always matches the
-desktop version: the chat with the face and voice, and tabs for **Today** (schedule, how many notes you wrote today, priorities, where you left off), **Notes** (read and search your vault's notes), **Learn** (topics and vocabulary decks), and under **More** the schedule, memory and the memory stream, the Inner World (the same village, drag and pinch, tap a building), and skills and routines. Plus what a web page can't do on Android:
+desktop version: the chat with the face and voice, and tabs for **Today** (schedule, how many notes you wrote today, priorities, where you left off), **Notes** (read and search your vault's notes), and under **More** the schedule, memory and the memory stream, the Inner World (the same village, drag and pinch, tap a building), and skills and routines. Plus what a web page can't do on Android:
 
 - **Notifications while the app is closed** (switch in the app's menu): approvals with **Allow / Deny**
   buttons right in the notification, and replies to messages you sent from the phone. A small
@@ -25,7 +25,7 @@ new phone carry none of the app's data (the token included): pair the new phone 
 
 ## Galaxy tablets and Samsung DeX
 
-The same app, laid out for big screens: on a tablet (upright or sideways), in DeX and in large split-screen or pop-up windows, the chat and Siren's face sit on the left and the screen you pick (Today, Notes, Learn, the Inner World…) on the right, both at once. It follows rotation, split screen and window resizing. With a keyboard (Book Cover, DeX): Enter sends, Shift+Enter makes a new line, Ctrl+1–4 switch the tabs, Ctrl+K starts a new chat. Phones turned sideways keep the one-column layout.
+The same app, laid out for big screens: on a tablet (upright or sideways), in DeX and in large split-screen or pop-up windows, the chat and Siren's face sit on the left and the screen you pick (Today, Notes, the Inner World…) on the right, both at once. It follows rotation, split screen and window resizing. With a keyboard (Book Cover, DeX): Enter sends, Shift+Enter makes a new line, Ctrl+1–4 switch the tabs, Ctrl+K starts a new chat. Phones turned sideways keep the one-column layout.
 
 ## Galaxy Watch (Wear OS)
 

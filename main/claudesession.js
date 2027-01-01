@@ -37,7 +37,7 @@ function configKey(settings) {
     prompt: PROMPT_VERSION,
   });
 }
-const PROMPT_VERSION = 19;
+const PROMPT_VERSION = 20;
 
 // What a session is started with: its configuration, prompt, tools and folders. `facts`: the turn's
 // (turnprompt.facts), or none for a session warmed or measured without a turn (the persona's prompt).

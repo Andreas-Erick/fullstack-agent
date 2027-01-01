@@ -100,8 +100,7 @@ flowchart TD
   HTTP + SSE API with trimmed copies of chats and data: never
   settings, secrets or tools.
 
-The How Siren works view inside the app (rail → More) draws the full
-module map from the code.
+The full module map is in [docs/agents/MAP.md](docs/agents/MAP.md).
 
 <details>
 <summary><b>Project layout</b></summary>

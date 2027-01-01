@@ -12,20 +12,21 @@ test('buildings grow with the evidence', () => {
   const none = core.places({});
   assert.strictEqual(level(none, 'library'), 0);
   assert.strictEqual(level(none, 'garden'), 1, 'the commons always exists');
-  assert.match(none.find((p) => p.id === 'library').hint, /learning topic/);
-  const some = core.places({ topics: 2, understood: 12, decks: 1, mature: 250, notes: 1, charting: 30, memories: 0 });
+  assert.match(none.find((p) => p.id === 'library').hint, /reads something with you/);
+  assert.strictEqual(level(none, 'cafe'), 1, 'the Café is always open');
+  const some = core.places({ reading: 62, practicing: 60, notes: 1, charting: 30, memories: 0 });
   assert.strictEqual(level(some, 'library'), 2);
   assert.strictEqual(level(some, 'cafe'), 3);
   assert.strictEqual(level(some, 'grounds'), 1);
   assert.strictEqual(level(some, 'observatory'), 2);
   assert.strictEqual(level(some, 'archive'), 0);
-  assert.match(some.find((p) => p.id === 'library').hint, /12 concepts understood · 30 for the next level/);
+  assert.match(some.find((p) => p.id === 'library').hint, /62 things read together .* · 200 for the next level/);
   assert.match(some.find((p) => p.id === 'cafe').hint, /Flourishing/);
 });
 
 test('news lists only what was built or grew', () => {
-  const before = core.places({ topics: 1, understood: 3 });
-  const after = core.places({ topics: 1, understood: 11, notes: 1 });
+  const before = core.places({ reading: 3 });
+  const after = core.places({ reading: 51, notes: 1 });
   const lines = core.news(before, after);
   assert.deepStrictEqual(lines.length, 2);
   assert.ok(lines.some((l) => /Library grew/.test(l)));
@@ -138,8 +139,8 @@ test('where a resident is at a time of day', () => {
 });
 
 test('level-ups: only places that rose since the last look, nothing the first time', () => {
-  const before = core.places({ topics: 1, understood: 3 });
-  const after = core.places({ topics: 1, understood: 11, notes: 1 });
+  const before = core.places({ reading: 3 });
+  const after = core.places({ reading: 51, notes: 1 });
   const seen = Object.fromEntries(before.map((p) => [p.id, p.level]));
   assert.deepStrictEqual(core.levelUps(null, after), []);
   const ups = core.levelUps(seen, after);
@@ -149,14 +150,14 @@ test('level-ups: only places that rose since the last look, nothing the first ti
 });
 
 test('one snapshot a day, unchanged history kept as is, replayed as growth steps', () => {
-  const a = core.places({ topics: 1, understood: 3 });
-  const b = core.places({ topics: 1, understood: 11 });
+  const a = core.places({ reading: 3 });
+  const b = core.places({ reading: 51 });
   let h = core.snapshot([], '2026-10-01', a);
   assert.strictEqual(h.length, 1);
   assert.strictEqual(core.snapshot(h, '2026-10-01', a), h, 'same day, same levels: no write');
   h = core.snapshot(h, '2026-10-01', b);
   assert.strictEqual(h.length, 1, 'a day keeps its last state');
-  h = core.snapshot(core.snapshot(h, '2026-10-02', b), '2026-10-05', core.places({ topics: 3, understood: 40, notes: 20 }));
+  h = core.snapshot(core.snapshot(h, '2026-10-02', b), '2026-10-05', core.places({ reading: 200, notes: 20 }));
   assert.deepStrictEqual(h.map((x) => x.date), ['2026-10-01', '2026-10-02', '2026-10-05']);
   assert.strictEqual(core.snapshot(h, '2026-10-06', b, 2).length, 2, 'capped');
   const steps = core.timelapse(h, { library: 'The Library' });
@@ -173,7 +174,6 @@ const dir = tmpDir('nexus-world-');
 const notes = new Map();
 let settings = { agent: { name: 'Nexus' }, llm: { provider: 'anthropic' }, memory: { stream: true }, innerWorld: { enabled: true, townsfolk: true }, personas: { active: 'p1', list: [{ id: 'p1', name: 'Ada', personality: 'A patient tutor.' }] } };
 let narratorCalls = 0;
-let understood = 12;
 const dayJson = {
   weather: 'Clear',
   summary: 'Ada found a new shelf in the Library.',
@@ -200,10 +200,15 @@ stub({
     },
   },
   './persona': { extractJson: (t) => require('../main/jsonrepair').parseLoose(t), jsonWithRetry: (t, ask) => require('../main/jsonrepair').withRetry(t, ask) },
-  './learning': { topics: async () => [{ topic: 'Linear algebra', understood }], deckSummaries: async () => [] },
   './notebook': { summary: async () => ({ count: 2, today: ['Arm idea'], notebooks: [{ name: 'Robotics', count: 2, done: true }] }) },
   './memory': { list: async () => [{ id: 'm1' }] },
 });
+// What was read together so far, as the app counts it (the Library grows with it).
+fs.writeFileSync(require('path').join(dir, 'innerworld-activity.json'), JSON.stringify({ total: { library: 62 } }));
+const readMore = async (n) => {
+  for (let i = 0; i < n; i++) world.noteTool('read_document');
+  await new Promise((r) => setTimeout(r, 20));
+};
 const world = load('main/innerworld.js');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
@@ -244,14 +249,18 @@ test('tools are counted by place and reach the view', async () => {
   const v = await world.view();
   assert.strictEqual(v.details.work.today.workshop, before + 2);
   assert.strictEqual(v.details.work.today.lookout, 1);
-  assert.ok(Array.isArray(v.details.topics) && v.details.topics[0].name === 'Linear algebra');
+  world.noteTool('read_document');
+  world.noteTool('language_practice');
+  await new Promise((r) => setTimeout(r, 20));
+  const after = (await world.view()).details.work.total;
+  assert.deepStrictEqual([after.library, after.cafe], [63, 1], 'reading grows the Library, practice the Café');
 });
 
 test('the view keeps a daily snapshot and announces a place that rose, once', async () => {
   const events = [];
   world.start({ notify: (ev) => events.push(ev) });
   await world.view();
-  understood = 40;
+  await readMore(140);
   const v = await world.view();
   assert.ok(v.levelups.some((l) => l.id === 'library' && l.to === 3), 'the Library rose');
   assert.ok(events.some((e) => e.type === 'levelup' && e.places.some((p) => p.id === 'library')));
@@ -294,11 +303,11 @@ test('an Observatory remembered at a higher level than it has now drops quietly,
 });
 
 test('a read-only view (the phone) writes nothing and announces nothing', async () => {
+  await readMore(100);
   const file = require('path').join(dir, 'innerworld.json');
   const events = [];
   world.start({ notify: (ev) => events.push(ev) });
   const before = fs.readFileSync(file, 'utf8');
-  understood = 80;
   const v = await world.view({ track: false });
   assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'innerworld.json untouched');
   assert.strictEqual(v.levelups.length, 0);

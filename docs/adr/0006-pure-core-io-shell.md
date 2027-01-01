@@ -6,7 +6,7 @@ Status: Accepted · Date: 2026-11-22
 
 Most of the app's behaviour is rules: when a routine runs, which
 brain answers, what a paired phone may see, how a message is run
-again, how a vocabulary card is scheduled. Electron windows, the file
+again, which repeat rules fall on a day. Electron windows, the file
 system and model calls make that hard to test, and the app changes
 itself, so its tests are its safety net (ADR-0003).
 
@@ -38,6 +38,6 @@ the same rules.
 - A real launch is still needed for what only a window shows:
   `npm run smoke` and `npm run test:browser`.
 - More files: a feature is often a core, a shell and a view. The
-  Architecture view (rail "Arch") draws the map from the code.
+  map is kept in `docs/agents/MAP.md`.
 - The rule must be kept by hand; `test/electronboundary.test.js` and
   `test/faces.test.js` enforce the import limits that matter most.

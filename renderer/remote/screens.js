@@ -1,4 +1,4 @@
-// The phone's screens beyond the chat (renderer/remote/app.js shows them): Today, Learn,
+// The phone's screens beyond the chat (renderer/remote/app.js shows them): Today,
 // Memory, Notes, Inner World, Skills & routines, and the "More" menu. The data comes from
 // the computer (main/companiondata.js, /api/data/*): read-only. The page's
 // CSP allows no inline styles, so dynamic values go through CSSOM (style.setProperty).
@@ -8,7 +8,7 @@ export function initScreens(c) {
   ctx = c;
 }
 
-export const TITLES = { today: 'Today', learn: 'Learning', memory: 'Memory', notes: 'Notes', world: 'Inner World', skills: 'Skills & routines', more: 'More' };
+export const TITLES = { today: 'Today', memory: 'Memory', notes: 'Notes', world: 'Inner World', skills: 'Skills & routines', more: 'More' };
 
 // The "More" menu: every screen that isn't a tab, with what it shows (Notes is a tab).
 const MORE = [
@@ -74,7 +74,7 @@ export async function render(view, box, { quiet = false } = {}) {
   }
 }
 
-const SCREENS = { today, learn, memory, notes, world, skills, more };
+const SCREENS = { today, memory, notes, world, skills, more };
 
 // The panel was left (the chat or the schedule shown): the village, and its room
 // stop drawing. Their canvases stay in the hidden panel, so their own isConnected check never fires;
@@ -95,7 +95,7 @@ export function busy(view) {
   return [...(panel?.querySelectorAll('input.search') || [])].some((i) => i.value.trim());
 }
 
-// Open <details> (topics, memories) by their summary's text, so a refresh doesn't fold them up again.
+// Open <details> (memories) by their summary's text, so a refresh doesn't fold them up again.
 const openSections = (box) => new Set([...box.querySelectorAll('details[open] > summary')].map((s) => s.textContent));
 function reopen(box, open) {
   if (!open.size) return;
@@ -119,7 +119,6 @@ const chip = (text, cls = '') => ctx.el('span', { class: `chip ${cls}` }, text);
 // A script's own words for a failure (for a report), folded away under the plain sentence.
 const details = (err) => ctx.el('details', { class: 'err-details' }, ctx.el('summary', {}, 'Details'), ctx.el('pre', {}, String(err?.message || err || 'Error')));
 const ask = (label, message) => ctx.el('button', { class: 'btn ghost small', type: 'button', onclick: () => (ctx.showView('chat'), ctx.send(message)) }, label);
-const pct = (node, v) => (node.style.setProperty('--p', `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`), node);
 const timeOf = (s) => new Date(s).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // --------------------------------------------------------------- Today
@@ -129,9 +128,7 @@ async function today() {
   const now = new Date();
   const hello = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
   const upcoming = d.events.filter((e) => e.allDay || new Date(e.end) > now);
-  const vocab = (d.decks || []).map((x) => ({ language: x.language, due: (x.dueCount || 0) + (x.newCount || 0) })).filter((x) => x.due);
-  const words = vocab.reduce((n, x) => n + x.due, 0);
-  // At a glance: three tiles, each opening where that number lives (one with nowhere to go is only a number).
+  // At a glance: two tiles, each opening where that number lives (one with nowhere to go is only a number).
   const glance = (ico, value, label, view, cls) => (view
     ? el('button', { class: `glance ${cls}`, type: 'button', onclick: () => ctx.showView(view) }, ctx.icon(ico), el('b', {}, value), el('small', {}, label))
     : el('div', { class: `glance ${cls}` }, ctx.icon(ico), el('b', {}, value), el('small', {}, label)));
@@ -140,15 +137,12 @@ async function today() {
     el('div', { class: 'glance-row' },
       glance('calendar', String(upcoming.length), upcoming.length === 1 ? 'event left' : 'events left', ctx.state.calendar ? 'sched' : null, 't1'),
       glance('note', String(d.notesToday || 0), d.notesToday === 1 ? 'note today' : 'notes today', 'notes', 't2'),
-      glance('learn', String(words), words === 1 ? 'word to review' : 'words to review', 'learn', 't3'),
     ),
   ];
   if (d.handoff) {
     out.push(card('Where we left off', el('p', {}, el('b', {}, d.handoff.topic)), d.handoff.summary ? el('p', { class: 'muted' }, d.handoff.summary) : null, ...(d.handoff.nextSteps || []).map((s) => el('div', { class: 'li' }, '→ ', s)), el('div', { class: 'row' }, ask('Continue', 'Let’s continue where we left off.'))));
   }
   out.push(card('Schedule', ...(upcoming.length ? upcoming.map((e) => el('div', { class: 'today-ev' }, el('b', {}, e.allDay ? 'all day' : timeOf(e.start)), el('span', {}, e.title, e.location ? el('small', {}, ` · ${e.location}`) : null))) : [el('p', { class: 'muted' }, d.events.length ? 'Nothing more today.' : 'Nothing scheduled today.')])));
-  if (vocab.length) out.push(card('Vocabulary to review', ...vocab.map((x) => el('button', { class: 'study-row', type: 'button', onclick: () => (ctx.showView('chat'), ctx.send(`Let’s review my ${x.language} vocabulary.`)) }, el('span', { class: 'what' }, el('b', {}, x.language), el('small', {}, `${x.due} to review`)), el('span', { class: 'go' }, 'Review ›')))));
-  if (d.shaky.length) out.push(card('Still shaky', ...d.shaky.map((s) => el('div', { class: 'li' }, el('b', {}, `${s.topic}: `), s.text)), el('div', { class: 'row' }, ask('Go over them', 'Help me go over what is still shaky in what I am learning.'))));
   const priorities = filledSections(d.priorities || '');
   if (priorities) out.push(card('Active priorities', el('div', { class: 'md' }, ...htmlOf(markdown(priorities)))));
   else if (d.priorities) out.push(card('Active priorities', el('p', { class: 'muted' }, 'Nothing set yet.'), el('div', { class: 'row' }, ask('Set my priorities', 'Help me set my active priorities.'))));
@@ -182,37 +176,6 @@ function htmlOf(html) {
   return [...t.content.childNodes];
 }
 
-
-// --------------------------------------------------------------- Learn
-async function learn() {
-  const { el, api } = ctx;
-  const d = await api('/api/data/learn');
-  const out = [];
-  if (d.decks.length) {
-    out.push(card('Vocabulary', ...d.decks.map((x) => el('div', { class: 'deck' },
-      el('div', {}, el('b', {}, x.language), el('small', {}, `${x.total} cards · ${x.mature} known`)),
-      pct(el('div', { class: 'bar' }, el('i')), x.total ? x.mature / x.total : 0),
-      x.dueCount || x.newCount ? ask(`Review ${x.dueCount + x.newCount}`, `Let’s review my ${x.language} vocabulary.`) : chip('all done', 'ok'),
-    ))));
-  }
-  if (d.topics.length) {
-    out.push(...d.topics.map((t) => {
-      const det = el('details', { class: 'topic' },
-        el('summary', {}, el('b', {}, t.topic), el('span', { class: 'chips' }, chip(`${t.understood.length} understood`, 'ok'), t.shaky.length ? chip(`${t.shaky.length} shaky`, 'warn') : null, t.questions.length ? chip(`${t.questions.length} open`) : null)),
-        section('Understood', t.understood),
-        section('Shaky', t.shaky),
-        section('Misconceptions', t.misconceptions),
-        section('Open questions', t.questions),
-        el('div', { class: 'row' }, ask('Study this', `Let’s study ${t.topic}.`), ask('Quiz me', `/teach-back ${t.topic}`)),
-      );
-      return det;
-    }));
-  }
-  if (!out.length) return empty('Nothing tracked yet. Learn something with her and she keeps track of what you understood.', ask('Let’s study', 'Let’s study.'), 'learn');
-  return out;
-}
-
-const section = (title, items) => (items?.length ? ctx.el('div', { class: 'sec' }, ctx.el('small', {}, title), ...items.map((x) => ctx.el('div', { class: 'li' }, x))) : '');
 
 // --------------------------------------------------------------- Memory
 async function memory() {

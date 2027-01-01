@@ -1,6 +1,6 @@
 // The vault's links, pure (linkindex.js does the reading): [[wikilinks]] in a note, resolved to notes the
-// way Obsidian does it, and the index of links and backlinks over every note. Used for the Growth map's
-// edges (replay.js), the backlinks under a note in the Vault view, and the vault_links tool.
+// way Obsidian does it, and the index of links and backlinks over every note. Used for the
+// backlinks under a note in the Library and the vault_links tool.
 
 /** The link targets written in a note: [[Target]], [[Target|alias]], [[Target#Heading]], ![[embeds]].
  *  Links inside code (fenced blocks and `inline code`) are not links. */

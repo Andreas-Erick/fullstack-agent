@@ -14,10 +14,7 @@
   },
   "include": [
     "main/types.d.ts",
-    "main/ankicore.js",
-    "main/archcore.js",
     "main/issuecore.js",
-    "main/learningcore.js",
     "main/linkcore.js",
     "main/localcore.js",
     "main/netcore.js",

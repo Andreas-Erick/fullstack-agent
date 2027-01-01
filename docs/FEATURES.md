@@ -43,9 +43,8 @@ what to do when something goes wrong. For how it is built, see the
 
 ### 🎓 Learning, coaching and routines
 - **Understanding over memorizing:** intuition first, then the rigorous version; proofs with the strategy, every step justified and hints instead of answers while you work (`/explain`, `/proof-coach`, `/teach-back`, `/study-session`). **Formulas render** (LaTeX) and are **read aloud in words**.
-- **A learning tracker** per topic in your vault: what you understood, what's shaky, misconceptions and open questions; the assistant follows up next time.
 - **Study material that teaches:** ask for a study pack, guide or cheat sheet and she writes a vault note in a learning order, draws the diagrams, plots exact charts and makes a printable PDF with formulas typeset (`/study-pack`).
-- **For polyglots:** vocabulary decks with **spaced repetition**, reviews by voice (`/drill`), and **speaking practice** (`/converse`): speech recognition and the voice switch to the language you practice.
+- **For polyglots:** **speaking practice** (`/converse`): speech recognition and the voice switch to the language you practice.
 - **A life-coach side:** goals into small steps and if-then plans, `/goal`, `/reflect`, `/weekly-review`.
 - **Routines:** the assistant works on a schedule while the app is open: a daily briefing, syncing Google Calendar or Todoist, summarizing new Plaud recordings, a daily language text. Each run notifies you. They are listed in the Skills view, under the skills.
 - **Claude connectors and plugins** (with the Claude account brain): the services on your claude.ai account, each set to ask, allow reading, allow all but deleting, or allow everything.
@@ -55,13 +54,13 @@ what to do when something goes wrong. For how it is built, see the
 - **Persona templates:** Ada (STEM tutor), Mira (polyglot coach), Sol (life coach), each with its own look, face and voice. Ask **"How can I use you?"** for a tour of everything, tailored to you.
 
 ### 🏡 An inner world
-- **A village where her personas live:** a floating island with a Library, a Workshop, a Café, an Observatory, an Archive, a Stage… Every morning a narrator writes the residents' day (plans, meetings, conversations), and each of them remembers it. The buildings grow with **your** real progress: the Library with what you understand, the Café with your vocabulary, the Observatory with what you plan together, the Garden with a flower for each note you write today, and the Training Grounds fly a banner per notebook. Whatever she is doing right now, you can watch: at the forge while she writes code, up the Lookout while she searches the web.
+- **A village where her personas live:** a floating island with a Library, a Workshop, a Café, an Observatory, an Archive, a Stage… Every morning a narrator writes the residents' day (plans, meetings, conversations), and each of them remembers it. The buildings grow with **your** real progress: the Library with what you read together, the Café with the languages you practice, the Observatory with what you plan together, the Garden with a flower for each note you write today, and the Training Grounds fly a banner per notebook. Whatever she is doing right now, you can watch: at the forge while she writes code, up the Lookout while she searches the web.
 - **Step inside a building** and you see its room from above, crew-quarters style: the furniture is your data (a shelf per topic, a table per deck, a cabinet per batch of memories, your recent documents as paper stacks, a bed per resident), the residents walk between the stations doing what their day says, and while she works her figure stands at the right station with a progress bar. Click a paper stack to open the document.
 - **Rehearsals:** on the Stage she plays out a conversation you are preparing for, with characters who have their own hidden goals, and debriefs it. A **timelapse** replays how the village grew; the seasons follow the real date.
 
 ### 📱 On your phone and your wrist
 - **Chat with the same assistant** from any phone browser or the **Android app**: replies stream live, conversations are shared with the desktop, and spoken replies play on the phone.
-- **Your day on the phone:** tabs for **Today** (schedule, notes written today, priorities, where you left off), **Notes** (read and search your vault's notes), **Learn** (topics and vocabulary decks), and under More your schedule, memories, the **Inner World** (walk the island, step inside its buildings), the map of her own architecture and your skills. Tablets and Samsung DeX put the chat beside the screens. What changes on the computer (a note you or she wrote, a conversation renamed) shows on the phone's open screen by itself.
+- **Your day on the phone:** tabs for **Today** (schedule, notes written today, priorities, where you left off), **Notes** (read and search your vault's notes), and under More your schedule, memories, the **Inner World** (walk the island, step inside its buildings) and your skills. Tablets and Samsung DeX put the chat beside the screens. What changes on the computer (a note you or she wrote, a conversation renamed) shows on the phone's open screen by itself.
 - **A Galaxy Watch** (Wear OS 3+) puts her on your wrist: tap to ask, she listens on her own screen and answers in her voice with her face; Today with what's left on your schedule; approvals as notifications. It goes through the phone app, nothing to pair.
 - **Approve from anywhere:** approval cards (with a countdown) on the phone, and on Android as **notifications with Allow / Deny**, even with the app closed.
 - **Push-to-talk on the phone,** transcribed on your computer with your own speech-to-text. On Android also a **Quick Settings tile** and **Share → Siren** from any app.
@@ -72,7 +71,6 @@ what to do when something goes wrong. For how it is built, see the
 ### 🛠️ Its own mechanic, and its own engineer
 - **Self-improvement:** ask for a feature; it states a plan you approve (with the design, the risks and how it will verify it), edits its own code, checks it, **runs its tests** and commits it. The **Evolution** view shows every change with its diff, one click to revert.
 - **Engineering discipline built in:** coding and debugging requests get more room to work (up to 40 tool steps, more thinking), an engineering playbook ([`docs/ENGINEERING.md`](ENGINEERING.md)), exact code search, and a review of its own diff before it records anything. Only what its own tools wrote is recorded as a self-change.
-- **A map of its own architecture** (the Arch view): a canvas with semantic zoom from containers to components, files and symbols, built by scanning its own code, with the design principles it embodies as lessons; replay its history, or your vault's growth, commit by commit.
 - **Changes are verified, not just saved:** every change must pass a syntax check, **cross-file integrity checks** (IPC channels, imports, settings) and the **automated test suite**. After it goes live, the app checks its log; if the change caused problems, you're told, Evolution offers **Revert**, and the assistant knows so it can fix them.
 - **Diagnostics:** health checks, `analyze_errors` (the log's problems grouped, with counts and the exact place in the code), and a log where every request is traceable end to end (`[turn=…]` tags, timings, error stacks, secrets masked).
 - **One-click bug reports** with everything needed to find a problem, and no secrets.
@@ -141,7 +139,7 @@ Remote access is **off by default**. While it is on, a **Remote** badge shows in
 2. **Pair:** click **📱 Connect my phone** (Settings → Remote access) and **scan the QR code** with the phone's camera; the phone app opens already connected. Or open the address on the phone and type the six-digit code. Codes and QR links work once and expire after five minutes.
 3. **Android (optional):** install `Siren-Android-x.y.z.apk` (or the `-debug.apk`) from [Releases](https://github.com/Andreas-Erick/fullstack-agent/releases/latest) (Android 8 or newer), enter the address or paste the QR link, and turn on notifications to get approvals and replies while the app is closed. Build it yourself: [`android/README.md`](../android/README.md).
 
-A paired phone can chat, read conversations, answer approvals sent to it, and (unless you turn it off: Settings → Remote access → "Show my notes, memories…") see your day, notes, learning, memories, Inner World and the architecture map, read-only: nothing on those screens changes anything on the computer. It never sees your settings, keys, the setup conversation or screenshots of your desktop, and tool activity reaches it as names only (never what a tool read or wrote). Each device is listed in Settings with where it last connected from; remove one, or all at once. A device unused for 90 days is unpaired automatically. Push-to-talk on the phone needs the encrypted address (browsers allow the microphone only there).
+A paired phone can chat, read conversations, answer approvals sent to it, and (unless you turn it off: Settings → Remote access → "Show my notes, memories…") see your day, notes, memories and Inner World, read-only: nothing on those screens changes anything on the computer. It never sees your settings, keys, the setup conversation or screenshots of your desktop, and tool activity reaches it as names only (never what a tool read or wrote). Each device is listed in Settings with where it last connected from; remove one, or all at once. A device unused for 90 days is unpaired automatically. Push-to-talk on the phone needs the encrypted address (browsers allow the microphone only there).
 
 
 ## Talking to it
@@ -185,7 +183,7 @@ A paired phone can chat, read conversations, answer approvals sent to it, and (u
 | Enter / Shift+Enter | Send / new line |
 | F8 (hold) | Push-to-talk |
 | Ctrl/Cmd+Alt+Space | Listen from anywhere |
-| Ctrl/Cmd+1…5 | Chat, Notes, Calendar, Memories, Documents (the rail; Face, Skills & routines, Inner World, Library, How Siren works and Changes Siren made to itself are under More; Ctrl/Cmd+9 still opens Notes) |
+| Ctrl/Cmd+1…5 | Chat, Notes, Calendar, Memories, Documents (the rail; Face, Skills & routines, Inner World, Library and Changes Siren made to itself are under More; Ctrl/Cmd+9 still opens Notes) |
 | Ctrl/Cmd+Shift+1 / 2 / 3 | Chat only / side by side / face layout |
 | Ctrl/Cmd + / − / 0, Ctrl + wheel | Zoom in / out / reset (over a document: zoom the document) |
 | Ctrl/Cmd+, | Settings |

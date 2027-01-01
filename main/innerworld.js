@@ -92,10 +92,7 @@ async function evidence(st, settings) {
 /** The counts that level the buildings, and the details the village is painted from. */
 async function gather(st, settings) {
   const safe = (p, fallback) => Promise.resolve().then(p).catch(() => fallback);
-  const learning = require('./learning');
-  const [topics, decks, notes, mems, records] = await Promise.all([
-    safe(() => learning.topics(), []),
-    safe(() => learning.deckSummaries(), []),
+  const [notes, mems, records] = await Promise.all([
     safe(() => require('./notebook').summary(), { count: 0, today: [], notebooks: [] }),
     safe(() => require('./memory').list(), []),
     safe(() => stream.readAll(stream.USER), []),
@@ -107,18 +104,14 @@ async function gather(st, settings) {
     charting: work.total.observatory || 0,
     days: st.dayCount,
     personas: settings.personas?.list?.length || 1,
-    topics: topics.length,
-    understood: topics.reduce((s, t) => s + (t.understood || 0), 0),
-    decks: decks.length,
-    mature: decks.reduce((s, d) => s + (d.mature || 0), 0),
+    reading: work.total.library || 0,
+    practicing: work.total.cafe || 0,
     notes: notes.count,
     memories: mems.length + records.length,
     rehearsals: st.rehearsals.length,
   };
   const clip = (s, n = 40) => String(s || '').slice(0, n);
   const details = {
-    topics: topics.slice(0, 12).map((t) => ({ name: clip(t.topic), understood: t.understood || 0, shaky: t.shakyCount || 0 })),
-    decks: decks.slice(0, 8).map((d) => ({ name: clip(d.language), mature: d.mature || 0, total: d.total || 0, due: d.dueCount || 0 })),
     // The Training Grounds fly a banner per notebook (raised when written in today); the Garden blooms per note of today.
     notebooks: notes.notebooks.slice(0, 10).map((b) => ({ name: clip(b.name), done: Boolean(b.done), count: b.count || 0 })),
     notesToday: notes.today.slice(0, 10).map((t) => clip(t)),

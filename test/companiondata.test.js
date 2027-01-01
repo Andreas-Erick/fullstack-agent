@@ -14,7 +14,6 @@ stub({
     readPriorities: async () => '---\nupdated: x\n---\n# Priorities\n- Ship 2.0',
   },
   './notebook': { summary: async () => ({ today: [{ path: 'Inbox/a.md', title: 'private title' }, { path: 'Notes/b.md', title: 'b' }] }) },
-  './learning': { deckSummaries: async () => [], topics: async () => [] },
   './handoff': { read: async () => null },
   './memory': {
     list: async () => [{ id: 'm1', title: 'A', content: 'y'.repeat(5000), category: 'fact', updated: 1, file: 'C:/secret/path.md' }],
@@ -38,7 +37,7 @@ test('trimmed copies: no private fields, long texts clipped', async () => {
   assert.ok(memories[0].content.length <= 2001);
   const t = await data.today();
   assert.strictEqual(t.priorities, '# Priorities\n- Ship 2.0', 'frontmatter removed');
-  assert.deepStrictEqual(Object.keys(t).sort(), ['date', 'decks', 'events', 'handoff', 'notesToday', 'priorities', 'shaky']);
+  assert.deepStrictEqual(Object.keys(t).sort(), ['date', 'events', 'handoff', 'notesToday', 'priorities']);
   assert.strictEqual(t.notesToday, 2, 'a count of today’s notes, never their titles or paths');
 });
 
@@ -66,5 +65,5 @@ test('routines: the desktop’s wording and the last run’s status, nothing els
 });
 
 test('what a device can ask for: readers only, nothing that writes', () => {
-  assert.deepStrictEqual(Object.keys(data).sort(), ['learn', 'memories', 'note', 'notes', 'routines', 'skills', 'stream', 'today', 'world']);
+  assert.deepStrictEqual(Object.keys(data).sort(), ['memories', 'note', 'notes', 'routines', 'skills', 'stream', 'today', 'world']);
 });

@@ -29,7 +29,7 @@ for its files).
 
 **The rail:** Tab into it, then ↑ / ↓ (Home / End) move between views and Enter or Space opens one.
 The open view is marked as the current page for screen readers. **More** (on the rail) opens a menu with
-Face, Skills & routines, Inner World, Library, How Siren works and Changes Siren made to itself: ↑ / ↓
+Face, Skills & routines, Inner World, Library and Changes Siren made to itself: ↑ / ↓
 (Home / End) move through it, Enter opens a place, Esc closes it and goes back to More, Tab closes it.
 
 **More places:** the chat's splitter (Split layout): Tab to it, ← / → resize the face panel, Home / End go to the limits.
@@ -47,13 +47,11 @@ panel (the title bar's meter): Esc closes it.
 | Notes | Ctrl+N new note, Ctrl+E edit / show rendered (or click the text to edit right there; Enter on the rendered note edits it; on a focused [[link]] it opens the link), Ctrl+S save now; while writing: Ctrl+B bold, Ctrl+I italic, Enter continues a list (on an empty item it ends it), Tab / Shift+Tab indent list items; `[[` suggests notes to link (↑ ↓, Enter or Tab picks); ↓ from the search goes into the list, ↑ ↓ move through it. In ⚡ Dump: Ctrl+Enter saves and gives a fresh page | Closes the link suggestions, else clears the search; in Dump: saves and closes |
 | Inner World | Arrows or WASD (also with Shift or Caps Lock) pan, + / - zoom, 0 the whole island; the side panel lists every place and resident as buttons | Leaves the timelapse, stops following, steps outside, clears the selection (in that order) |
 | Inner World timelapse | Space play / pause (when focus is not on a button); Tab reaches the bar's play button, slider and speed | Leaves the timelapse |
-| How Siren works | + / - zoom, 0 or Home everything, L the lessons, R the replay, Space play / pause in the replay | Leaves the replay, else goes up one level |
-| Library → Growth | Space play / pause | Closes the replay |
 | Settings | On the tab bar: ← / → the previous / next section, Home / End the first / last; the search field looks through every section. Tab reaches every switch (in setup too, the privacy step's checkbox among them) and Space turns it on or off; a switch keeps the focus when the page redraws | Clears the search |
 | Agent window | Ctrl+L or a click edits the address; F5 reloads; Alt+← / Alt+→ back / forward | Leaves the address bar, else stops loading |
 | Pop-out document | Ctrl+= / Ctrl+- zoom, Ctrl+0 fit | Closes the window |
 
-The canvas views (the village, the architecture map, the replays) mirror what they
+The canvas views (the village and its timelapse) mirror what they
 draw in HTML panels and lists, so a screen reader reaches the same content.
 
 ## Screen readers

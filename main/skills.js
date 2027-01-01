@@ -68,10 +68,19 @@ function serialize(skill) {
 const BUNDLED = path.join(__dirname, 'skills');
 const hashOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex'); // a Windows checkout has CRLF
 const SHIPPED = {
-  'goal.md': ['9eb13e44d5d60d9bad2b7e88ed300f66b9e678a5', '59d22c98333a2ae3eb7e8a40a228b50dd44064ff', 'ad798e2eb6a6406adc3c23abd5960ad6811e2180'],
+  'goal.md': ['9eb13e44d5d60d9bad2b7e88ed300f66b9e678a5', '59d22c98333a2ae3eb7e8a40a228b50dd44064ff', 'ad798e2eb6a6406adc3c23abd5960ad6811e2180', '6a19560d1a311345a5c2403a565f7d42b7f528d0'],
   'reflect.md': ['bfb6ddc855f73440881a850bf5036e9f5ddee7d5'],
-  'weekly-review.md': ['0268db1db0669b3272420c3cefeeb9e5c836c0d1'],
-  'study-pack.md': ['fb3aa65571b1f5aa2799b9168175fc3d836a502d'],
+  'weekly-review.md': ['0268db1db0669b3272420c3cefeeb9e5c836c0d1', '6185706430047a11e62b46b954377f833fffd04d'],
+  'study-pack.md': ['fb3aa65571b1f5aa2799b9168175fc3d836a502d', '7330e08cf74a77d9898da9488e38fb0385946bd4'],
+  'converse.md': ['deafddac04ad1b810703d938334b3c76c5d2d109'],
+  'explain.md': ['b8b7c9a06f69f56fd3a6155ac2f12562704c2635'],
+  'proof-coach.md': ['0fd698df8fa5bede8c0fb0e7e3e962418fd12a97'],
+  'study-session.md': ['c7d45013e4c5280e60da07a007cf5388af664918'],
+  'teach-back.md': ['4b6b2647fcf4135e653fcdb0ab75a521e3e00653'],
+};
+// Skills the app no longer ships: a copy the user never edited goes with them (an edited one stays).
+const RETIRED = {
+  'drill.md': ['1da7b61469b74e88b3e55273b67324b4f61e4c3d'], // went with the vocabulary decks
 };
 let bundledOnce = null;
 
@@ -99,6 +108,15 @@ async function installBundled() {
       if (untouched && !(await fsp.copyFile(src, target).then(() => true, () => false))) continue; // tried again at the next start
     }
     seen[f] = h;
+    changed = true;
+  }
+  for (const [f, hashes] of Object.entries(RETIRED)) {
+    if (!(f in seen)) continue;
+    const target = path.join(dir(), f);
+    const current = await fsp.readFile(target, 'utf8').catch(() => null); // already deleted by the user
+    const untouched = current !== null && [seen[f], ...hashes].includes(hashOf(current));
+    if (untouched && !(await fsp.rm(target).then(() => true, () => false))) continue; // tried again at the next start
+    delete seen[f];
     changed = true;
   }
   if (changed) await store.writeJsonAtomic(marker, seen);
