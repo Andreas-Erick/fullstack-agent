@@ -25,7 +25,7 @@ new phone carry none of the app's data (the token included): pair the new phone 
 
 ## Galaxy tablets and Samsung DeX
 
-The same app, laid out for big screens: on a tablet (upright or sideways), in DeX and in large split-screen or pop-up windows, the chat and Siren's face sit on the left and the screen you pick (Today, Notes, the Inner World…) on the right, both at once. It follows rotation, split screen and window resizing. With a keyboard (Book Cover, DeX): Enter sends, Shift+Enter makes a new line, Ctrl+1–4 switch the tabs, Ctrl+K starts a new chat. Phones turned sideways keep the one-column layout.
+The same app, laid out for big screens: on a tablet (upright or sideways), in DeX and in large split-screen or pop-up windows, the chat and Siren's face sit on the left and the screen you pick (Today, Notes, the Inner World…) on the right, both at once. It follows rotation, split screen and window resizing. With a keyboard (Book Cover, DeX): Enter sends, Shift+Enter makes a new line, Ctrl+1–3 switch the tabs, Ctrl+K starts a new chat. Phones turned sideways keep the one-column layout.
 
 ## Galaxy Watch (Wear OS)
 
